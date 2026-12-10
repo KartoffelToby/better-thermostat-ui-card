@@ -20,6 +20,7 @@ export type SharedBtCardConfig = {
   show_secondary?: boolean;
   disable_buttons?: boolean;
   disable_slider?: boolean;
+  preset_temperature_entity?: string;
   disable_all_buttons?: boolean;
   disable_menu?: boolean;
   prevent_interaction_on_scroll?: boolean;
@@ -46,6 +47,7 @@ export const sharedBtConfigStruct = object({
   show_secondary: optional(boolean()),
   disable_buttons: optional(boolean()),
   disable_slider: optional(boolean()),
+  preset_temperature_entity: optional(string()),
   disable_all_buttons: optional(boolean()),
   disable_menu: optional(boolean()),
   prevent_interaction_on_scroll: optional(boolean()),

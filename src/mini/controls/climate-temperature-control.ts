@@ -1,3 +1,7 @@
+import {
+  getPresetTemperature,
+  setPresetTemperature,
+} from "../../shared/preset-temperature";
 import { html, LitElement, nothing, TemplateResult, PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
@@ -30,9 +34,21 @@ export class ClimateTemperatureControl extends LitElement {
 
   @property({ attribute: false }) public entity!: BtClimateEntity;
 
+  @property({ attribute: false }) public presetTemperatureEntity?: string;
+
+  @property({ attribute: false }) public disablePresetControl = false;
+
+  private get _presetTemperature() {
+    return this.presetTemperatureEntity
+      ? getPresetTemperature(this.hass, this.presetTemperatureEntity)
+      : undefined;
+  }
+
   @property() public fill: boolean = false;
 
   private get _stepSize(): number {
+    const preset = this._presetTemperature;
+    if (preset) return preset.step;
     if (this.entity.attributes.target_temp_step) {
       return this.entity.attributes.target_temp_step;
     }
@@ -41,6 +57,12 @@ export class ClimateTemperatureControl extends LitElement {
 
   onValueChange(e: CustomEvent<{ value: number }>): void {
     const value = e.detail.value;
+    if (this.presetTemperatureEntity) {
+      if (!this.disablePresetControl) {
+        setPresetTemperature(this.hass, this.presetTemperatureEntity, value);
+      }
+      return;
+    }
     this.hass!.callService("climate", "set_temperature", {
       entity_id: this.entity.entity_id,
       temperature: value,
@@ -48,6 +70,7 @@ export class ClimateTemperatureControl extends LitElement {
   }
 
   onLowValueChange(e: CustomEvent<{ value: number }>): void {
+    if (this.presetTemperatureEntity) return;
     const value = e.detail.value;
     this.hass!.callService("climate", "set_temperature", {
       entity_id: this.entity.entity_id,
@@ -57,6 +80,7 @@ export class ClimateTemperatureControl extends LitElement {
   }
 
   onHighValueChange(e: CustomEvent<{ value: number }>): void {
+    if (this.presetTemperatureEntity) return;
     const value = e.detail.value;
     this.hass!.callService("climate", "set_temperature", {
       entity_id: this.entity.entity_id,
@@ -70,19 +94,22 @@ export class ClimateTemperatureControl extends LitElement {
 
     const available = isAvailable(this.entity);
 
-    const min = this.entity.attributes.min_temp ?? 0;
-    const max = this.entity.attributes.max_temp ?? 100;
-    const supportsValue =
-      supportsFeature(this.entity, ClimateEntityFeature.TARGET_TEMPERATURE) &&
-      this.entity.attributes.temperature != null;
+    const preset = this._presetTemperature;
+    const min = preset?.min ?? this.entity.attributes.min_temp ?? 0;
+    const max = preset?.max ?? this.entity.attributes.max_temp ?? 100;
+    const supportsValue = this.presetTemperatureEntity
+      ? !!preset
+      : supportsFeature(this.entity, ClimateEntityFeature.TARGET_TEMPERATURE) &&
+        this.entity.attributes.temperature != null;
     const supportsRange =
+      !this.presetTemperatureEntity &&
       supportsFeature(
         this.entity,
         ClimateEntityFeature.TARGET_TEMPERATURE_RANGE,
       ) &&
       this.entity.attributes.target_temp_low != null &&
       this.entity.attributes.target_temp_high != null;
-    const value = this.entity.attributes.temperature ?? min;
+    const value = preset?.value ?? this.entity.attributes.temperature ?? min;
     const low = this.entity.attributes.target_temp_low ?? min;
     const high = this.entity.attributes.target_temp_high ?? max;
 
@@ -114,7 +141,8 @@ export class ClimateTemperatureControl extends LitElement {
                 .step=${this._stepSize}
                 .min=${min}
                 .max=${max}
-                .disabled=${!available}
+                title=${preset?.name ?? ""}
+                .disabled=${!available || (!!preset && this.disablePresetControl)}
                 .formatOptions=${formatOptions}
                 @change=${this.onValueChange}
               ></mushroom-input-number>

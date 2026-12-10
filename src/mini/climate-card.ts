@@ -109,7 +109,8 @@ export class BetterThermostatUISmallCard
     const stateObj = this._stateObj;
     const controls: ClimateCardControl[] = [];
     if (
-      isTemperatureControlVisible(stateObj) &&
+      (this._config.preset_temperature_entity ||
+        isTemperatureControlVisible(stateObj)) &&
       this._config.show_temperature_control
     ) {
       controls.push("temperature_control");
@@ -158,6 +159,7 @@ export class BetterThermostatUISmallCard
         this._config?.entity,
         this._config?.window_sensor,
         this._config?.humidity_sensor,
+        this._config?.preset_temperature_entity,
       ]);
     }
     return true;
@@ -653,6 +655,8 @@ export class BetterThermostatUISmallCard
           <mushroom-climate-temperature-control
             .hass=${this.hass}
             .entity=${entity}
+            .presetTemperatureEntity=${this._config?.preset_temperature_entity}
+            .disablePresetControl=${this._config?.disable_slider ?? false}
             .fill=${appearance.layout !== "horizontal"}
           ></mushroom-climate-temperature-control>
           ${this.renderPresetFeature(entity)}
