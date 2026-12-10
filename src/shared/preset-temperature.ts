@@ -27,6 +27,14 @@ export function getPresetTemperature(hass: HomeAssistant, entityId: string) {
   };
 }
 
+export function snapPresetTemperature(
+  { min, max, step }: { min: number; max: number; step: number },
+  value: number,
+): number {
+  const snapped = min + Math.round((value - min) / step) * step;
+  return Math.min(max, Math.max(min, Number(snapped.toPrecision(15))));
+}
+
 export function setPresetTemperature(
   hass: HomeAssistant,
   entityId: string,
@@ -35,10 +43,8 @@ export function setPresetTemperature(
   const preset = getPresetTemperature(hass, entityId);
   if (!preset || !Number.isFinite(value)) return;
 
-  const { min, max, step } = preset;
-  const snapped = min + Math.round((value - min) / step) * step;
   hass.callService("number", "set_value", {
     entity_id: entityId,
-    value: Math.min(max, Math.max(min, Number(snapped.toPrecision(15)))),
+    value: snapPresetTemperature(preset, value),
   });
 }

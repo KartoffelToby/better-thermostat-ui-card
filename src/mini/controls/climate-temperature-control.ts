@@ -1,12 +1,21 @@
 import {
   getPresetTemperature,
   setPresetTemperature,
+  snapPresetTemperature,
 } from "../../shared/preset-temperature";
-import { html, LitElement, nothing, TemplateResult, PropertyValues } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import {
+  css,
+  html,
+  LitElement,
+  nothing,
+  TemplateResult,
+  PropertyValues,
+} from "lit";
+import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import {
   computeRTL,
+  formatNumber,
   HomeAssistant,
   isAvailable,
   UNIT_F,
@@ -28,6 +37,8 @@ export const isTemperatureControlVisible = (entity: BtClimateEntity) =>
     entity.attributes.target_temp_low != null &&
     entity.attributes.target_temp_high != null);
 
+const PRESET_CHANGE_DELAY_MS = 2000;
+
 function fractionDigits(value: number): number {
   const [coefficient, exponent = "0"] = value.toString().split("e");
   const decimals = coefficient.split(".")[1]?.length ?? 0;
@@ -44,6 +55,10 @@ export class ClimateTemperatureControl extends LitElement {
 
   @property({ attribute: false }) public disablePresetControl = false;
 
+  @state() private _pendingPresetValue?: number;
+
+  private _presetChangeTimer?: number;
+
   private get _presetTemperature() {
     return this.presetTemperatureEntity
       ? getPresetTemperature(this.hass, this.presetTemperatureEntity)
@@ -53,23 +68,93 @@ export class ClimateTemperatureControl extends LitElement {
   @property() public fill: boolean = false;
 
   private get _stepSize(): number {
-    const preset = this._presetTemperature;
-    if (preset) return preset.step;
     if (this.entity.attributes.target_temp_step) {
       return this.entity.attributes.target_temp_step;
     }
     return this.hass!.config.unit_system.temperature === UNIT_F ? 1 : 0.5;
   }
 
-  onValueChange(e: CustomEvent<{ value: number }>): void {
-    if (!this.isConnected) return;
-    const value = e.detail.value;
-    if (this.presetTemperatureEntity) {
-      if (!this.disablePresetControl) {
-        setPresetTemperature(this.hass, this.presetTemperatureEntity, value);
-      }
+  disconnectedCallback(): void {
+    window.clearTimeout(this._presetChangeTimer);
+    this._pendingPresetValue = undefined;
+    super.disconnectedCallback();
+  }
+
+  private _stepPreset(event: MouseEvent): void {
+    event.stopPropagation();
+    const entityId = this.presetTemperatureEntity;
+    const preset = this._presetTemperature;
+    if (
+      !entityId ||
+      !preset ||
+      this.disablePresetControl ||
+      !isAvailable(this.entity)
+    )
       return;
-    }
+
+    const direction =
+      (event.currentTarget as HTMLButtonElement).value === "+" ? 1 : -1;
+    const value = snapPresetTemperature(
+      preset,
+      (this._pendingPresetValue ?? preset.value) + direction * preset.step,
+    );
+    this._pendingPresetValue = value;
+    window.clearTimeout(this._presetChangeTimer);
+    this._presetChangeTimer = window.setTimeout(() => {
+      this._pendingPresetValue = undefined;
+      if (
+        this.isConnected &&
+        this.presetTemperatureEntity === entityId &&
+        !this.disablePresetControl &&
+        isAvailable(this.entity)
+      ) {
+        setPresetTemperature(this.hass, entityId, value);
+      }
+    }, PRESET_CHANGE_DELAY_MS);
+  }
+
+  private _renderPreset(
+    preset: NonNullable<ReturnType<typeof getPresetTemperature>>,
+  ) {
+    const value = this._pendingPresetValue ?? preset.value;
+    const stepDigits = Math.min(fractionDigits(preset.step), 20);
+    const formatted = formatNumber(value, this.hass.locale, {
+      minimumFractionDigits: stepDigits,
+      maximumFractionDigits: Math.min(
+        Math.max(stepDigits, fractionDigits(value)),
+        20,
+      ),
+    });
+    const disabled = this.disablePresetControl || !isAvailable(this.entity);
+
+    return html`
+      <div class="preset-input" title=${preset.name}>
+        <button
+          type="button"
+          value="-"
+          aria-label="−"
+          .disabled=${disabled}
+          @click=${this._stepPreset}
+        >
+          <ha-icon icon="mdi:minus"></ha-icon>
+        </button>
+        <span class="value">${formatted}</span>
+        <button
+          type="button"
+          value="+"
+          aria-label="+"
+          .disabled=${disabled}
+          @click=${this._stepPreset}
+        >
+          <ha-icon icon="mdi:plus"></ha-icon>
+        </button>
+      </div>
+    `;
+  }
+
+  onValueChange(e: CustomEvent<{ value: number }>): void {
+    if (!this.isConnected || this.presetTemperatureEntity) return;
+    const value = e.detail.value;
     this.hass!.callService("climate", "set_temperature", {
       entity_id: this.entity.entity_id,
       temperature: value,
@@ -104,12 +189,12 @@ export class ClimateTemperatureControl extends LitElement {
     const available = isAvailable(this.entity);
 
     const preset = this._presetTemperature;
-    const min = preset?.min ?? this.entity.attributes.min_temp ?? 0;
-    const max = preset?.max ?? this.entity.attributes.max_temp ?? 100;
-    const supportsValue = this.presetTemperatureEntity
-      ? !!preset
-      : supportsFeature(this.entity, ClimateEntityFeature.TARGET_TEMPERATURE) &&
-        this.entity.attributes.temperature != null;
+    const min = this.entity.attributes.min_temp ?? 0;
+    const max = this.entity.attributes.max_temp ?? 100;
+    const supportsValue =
+      !this.presetTemperatureEntity &&
+      supportsFeature(this.entity, ClimateEntityFeature.TARGET_TEMPERATURE) &&
+      this.entity.attributes.temperature != null;
     const supportsRange =
       !this.presetTemperatureEntity &&
       supportsFeature(
@@ -118,18 +203,14 @@ export class ClimateTemperatureControl extends LitElement {
       ) &&
       this.entity.attributes.target_temp_low != null &&
       this.entity.attributes.target_temp_high != null;
-    const value = preset?.value ?? this.entity.attributes.temperature ?? min;
+    const value = this.entity.attributes.temperature ?? min;
     const low = this.entity.attributes.target_temp_low ?? min;
     const high = this.entity.attributes.target_temp_high ?? max;
 
-    const stepDigits = preset
-      ? fractionDigits(preset.step)
-      : this._stepSize === 1 ? 0 : 1;
-    const valueDigits = preset ? fractionDigits(preset.value) : stepDigits;
-    const formatOptions: Intl.NumberFormatOptions = {
-      minimumFractionDigits: Math.min(stepDigits, 20),
-      maximumFractionDigits: Math.min(Math.max(stepDigits, valueDigits), 20),
-    };
+    const formatOptions: Intl.NumberFormatOptions =
+      this._stepSize === 1
+        ? { maximumFractionDigits: 0 }
+        : { minimumFractionDigits: 1, maximumFractionDigits: 1 };
 
     // Reads the inherited --bt-color-* layer: the mini card recolors
     // --bt-color-heat to the active preset instead of reassigning triplets.
@@ -141,6 +222,7 @@ export class ClimateTemperatureControl extends LitElement {
 
     return html`
       <mushroom-button-group .fill=${this.fill} ?rtl=${rtl}>
+        ${preset ? this._renderPreset(preset) : nothing}
         ${supportsValue
           ? html`
               <mushroom-input-number
@@ -149,8 +231,7 @@ export class ClimateTemperatureControl extends LitElement {
                 .step=${this._stepSize}
                 .min=${min}
                 .max=${max}
-                title=${preset?.name ?? ""}
-                .disabled=${!available || (!!preset && this.disablePresetControl)}
+                .disabled=${!available}
                 .formatOptions=${formatOptions}
                 @change=${this.onValueChange}
               ></mushroom-input-number>
@@ -185,6 +266,42 @@ export class ClimateTemperatureControl extends LitElement {
       </mushroom-button-group>
     `;
   }
+
+  static styles = css`
+    .preset-input {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-sizing: border-box;
+      min-width: calc(var(--control-height) * var(--control-button-ratio) * 3);
+      height: var(--control-height);
+      padding: 6px;
+      border-radius: var(--control-border-radius);
+      background: rgba(var(--rgb-primary-text-color), 0.05);
+      color: var(--primary-text-color);
+    }
+    .preset-input button {
+      display: grid;
+      place-items: center;
+      height: 100%;
+      padding: 0 2px;
+      border: 0;
+      border-radius: var(--control-border-radius);
+      background: none;
+      color: inherit;
+      cursor: pointer;
+      --mdc-icon-size: var(--control-icon-size);
+    }
+    .preset-input button:disabled {
+      color: rgb(var(--rgb-disabled));
+      cursor: not-allowed;
+    }
+    .preset-input .value {
+      padding: 0 2px;
+      text-align: center;
+      font-weight: bold;
+    }
+  `;
 
   protected async firstUpdated(changedProperties: PropertyValues) {
     super.firstUpdated(changedProperties);
