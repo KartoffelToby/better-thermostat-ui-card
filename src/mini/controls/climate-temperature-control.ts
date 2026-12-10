@@ -1,3 +1,4 @@
+import { mdiMinus, mdiPlus } from "@mdi/js";
 import {
   getPresetTemperature,
   setPresetTemperature,
@@ -27,6 +28,7 @@ import {
   supportsFeature,
 } from "../../shared/climate";
 import { alphaColor } from "../../shared/color";
+import "../../normal/components/cts-ha-svg-icon";
 
 // HA core's guard: the feature bit AND a non-null value — key presence alone
 // is not enough (integrations report temperature: null in fan_only/dry).
@@ -128,7 +130,7 @@ export class ClimateTemperatureControl extends LitElement {
     const disabled = this.disablePresetControl || !isAvailable(this.entity);
 
     return html`
-      <div class="preset-input" title=${preset.name}>
+      <div class="preset-input" ?data-fill=${this.fill} title=${preset.name}>
         <button
           type="button"
           value="-"
@@ -136,7 +138,7 @@ export class ClimateTemperatureControl extends LitElement {
           .disabled=${disabled}
           @click=${this._stepPreset}
         >
-          <ha-icon icon="mdi:minus"></ha-icon>
+          <cts-ha-svg-icon .path=${mdiMinus}></cts-ha-svg-icon>
         </button>
         <span class="value">${formatted}</span>
         <button
@@ -146,7 +148,7 @@ export class ClimateTemperatureControl extends LitElement {
           .disabled=${disabled}
           @click=${this._stepPreset}
         >
-          <ha-icon icon="mdi:plus"></ha-icon>
+          <cts-ha-svg-icon .path=${mdiPlus}></cts-ha-svg-icon>
         </button>
       </div>
     `;
@@ -273,12 +275,16 @@ export class ClimateTemperatureControl extends LitElement {
       align-items: center;
       justify-content: space-between;
       box-sizing: border-box;
-      min-width: calc(var(--control-height) * var(--control-button-ratio) * 3);
+      flex-basis: calc(var(--control-height) * var(--control-button-ratio) * 3);
+      min-width: 0;
       height: var(--control-height);
       padding: 6px;
       border-radius: var(--control-border-radius);
       background: rgba(var(--rgb-primary-text-color), 0.05);
       color: var(--primary-text-color);
+    }
+    .preset-input[data-fill] {
+      flex-grow: 1;
     }
     .preset-input button {
       display: grid;
@@ -290,7 +296,11 @@ export class ClimateTemperatureControl extends LitElement {
       background: none;
       color: inherit;
       cursor: pointer;
+    }
+    .preset-input cts-ha-svg-icon {
+      font-size: var(--control-height);
       --mdc-icon-size: var(--control-icon-size);
+      line-height: 0;
     }
     .preset-input button:disabled {
       color: rgb(var(--rgb-disabled));
