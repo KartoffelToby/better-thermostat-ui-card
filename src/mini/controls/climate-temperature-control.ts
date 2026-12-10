@@ -28,6 +28,12 @@ export const isTemperatureControlVisible = (entity: BtClimateEntity) =>
     entity.attributes.target_temp_low != null &&
     entity.attributes.target_temp_high != null);
 
+function fractionDigits(value: number): number {
+  const [coefficient, exponent = "0"] = value.toString().split("e");
+  const decimals = coefficient.split(".")[1]?.length ?? 0;
+  return Math.max(0, decimals - Number(exponent));
+}
+
 @customElement("better-thermostat-mini-temperature-control")
 export class ClimateTemperatureControl extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
@@ -56,6 +62,7 @@ export class ClimateTemperatureControl extends LitElement {
   }
 
   onValueChange(e: CustomEvent<{ value: number }>): void {
+    if (!this.isConnected) return;
     const value = e.detail.value;
     if (this.presetTemperatureEntity) {
       if (!this.disablePresetControl) {
@@ -70,6 +77,7 @@ export class ClimateTemperatureControl extends LitElement {
   }
 
   onLowValueChange(e: CustomEvent<{ value: number }>): void {
+    if (!this.isConnected) return;
     if (this.presetTemperatureEntity) return;
     const value = e.detail.value;
     this.hass!.callService("climate", "set_temperature", {
@@ -80,6 +88,7 @@ export class ClimateTemperatureControl extends LitElement {
   }
 
   onHighValueChange(e: CustomEvent<{ value: number }>): void {
+    if (!this.isConnected) return;
     if (this.presetTemperatureEntity) return;
     const value = e.detail.value;
     this.hass!.callService("climate", "set_temperature", {
@@ -113,15 +122,14 @@ export class ClimateTemperatureControl extends LitElement {
     const low = this.entity.attributes.target_temp_low ?? min;
     const high = this.entity.attributes.target_temp_high ?? max;
 
-    const formatOptions: Intl.NumberFormatOptions =
-      this._stepSize === 1
-        ? {
-            maximumFractionDigits: 0,
-          }
-        : {
-            minimumFractionDigits: 1,
-            maximumFractionDigits: 1,
-          };
+    const stepDigits = preset
+      ? fractionDigits(preset.step)
+      : this._stepSize === 1 ? 0 : 1;
+    const valueDigits = preset ? fractionDigits(preset.value) : stepDigits;
+    const formatOptions: Intl.NumberFormatOptions = {
+      minimumFractionDigits: Math.min(stepDigits, 20),
+      maximumFractionDigits: Math.min(Math.max(stepDigits, valueDigits), 20),
+    };
 
     // Reads the inherited --bt-color-* layer: the mini card recolors
     // --bt-color-heat to the active preset instead of reassigning triplets.
