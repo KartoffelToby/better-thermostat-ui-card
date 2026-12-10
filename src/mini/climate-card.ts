@@ -652,13 +652,13 @@ export class BetterThermostatUISmallCard
     switch (this._activeControl) {
       case "temperature_control":
         return html`
-          <mushroom-climate-temperature-control
+          <better-thermostat-mini-temperature-control
             .hass=${this.hass}
             .entity=${entity}
             .presetTemperatureEntity=${this._config?.preset_temperature_entity}
             .disablePresetControl=${this._config?.disable_slider ?? false}
             .fill=${appearance.layout !== "horizontal"}
-          ></mushroom-climate-temperature-control>
+          ></better-thermostat-mini-temperature-control>
           ${this.renderPresetFeature(entity)}
         `;
       case "hvac_mode_control":
@@ -717,7 +717,7 @@ export class BetterThermostatUISmallCard
         mushroom-state-item {
           cursor: pointer;
         }
-        mushroom-climate-temperature-control,
+        better-thermostat-mini-temperature-control,
         mushroom-climate-hvac-modes-control {
           flex: 1;
         }

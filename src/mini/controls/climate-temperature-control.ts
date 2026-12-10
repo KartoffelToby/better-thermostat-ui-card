@@ -28,7 +28,7 @@ export const isTemperatureControlVisible = (entity: BtClimateEntity) =>
     entity.attributes.target_temp_low != null &&
     entity.attributes.target_temp_high != null);
 
-@customElement("mushroom-climate-temperature-control")
+@customElement("better-thermostat-mini-temperature-control")
 export class ClimateTemperatureControl extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
