@@ -17,6 +17,7 @@
         "disable_buttons": "Plus/Minus Buttons deaktivieren",
 		"disable_slider": "Regler deaktivieren",
         "disable_all_buttons": "Alle Buttons deaktivieren",
+        "preset_temperature_entity": "Preset-Temperaturentität für den Regler (optional)",
         "show_temperature_control": "Temperaturregelung anzeigen",
         "collapsible_controls": "Einklappbare Steuerung",
         "show_current_as_primary": "Aktuelle Temperatur als primär anzeigen",

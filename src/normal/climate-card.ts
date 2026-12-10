@@ -1,3 +1,7 @@
+import {
+  getPresetTemperature,
+  setPresetTemperature,
+} from "../shared/preset-temperature";
 import { CSSResultGroup, html, nothing, PropertyValues } from "lit";
 import { ResizeController } from "@lit-labs/observers/resize-controller.js";
 
@@ -199,6 +203,7 @@ export class BetterThermostatUINormalCard
         this._config?.entity,
         this._config?.window_sensor,
         this._config?.humidity_sensor,
+        this._config?.preset_temperature_entity,
       ]);
     }
     return true;
@@ -232,6 +237,9 @@ export class BetterThermostatUINormalCard
       throw new Error("Specify an entity from within the climate domain");
     }
 
+    this._isDragging = false;
+    this._lastInteraction = 0;
+    window.clearTimeout(this._holdoffResyncTimer);
     this._config = {
       disable_buttons: true,
 	  disable_slider: false,
@@ -274,7 +282,7 @@ export class BetterThermostatUINormalCard
             // fan_only/dry) — the dial then falls back to a readonly
             // current-temperature display instead.
             this._targetTemperature = {
-              value: this._stateObj.attributes.temperature ?? undefined,
+              value: this._getTargetValue(),
               low: this._stateObj.attributes.target_temp_low ?? undefined,
               high: this._stateObj.attributes.target_temp_high ?? undefined,
             };
@@ -284,18 +292,30 @@ export class BetterThermostatUINormalCard
     }
   }
 
+  private get _presetTemperature() {
+    const entityId = this._config?.preset_temperature_entity;
+    return entityId ? getPresetTemperature(this.hass, entityId) : undefined;
+  }
+
+  private _getTargetValue() {
+    return this._config?.preset_temperature_entity
+      ? this._presetTemperature?.value
+      : this._stateObj?.attributes.temperature ?? undefined;
+  }
+
   private get _step() {
     if (!this._stateObj) return 1;
     return (
+      this._presetTemperature?.step ||
       this._stateObj.attributes.target_temp_step ||
       (this.hass.config.unit_system.temperature === "°F" ? 1 : 0.5)
     );
   }
   private get _min() {
-    return this._stateObj?.attributes.min_temp ?? 0;
+    return this._presetTemperature?.min ?? this._stateObj?.attributes.min_temp ?? 0;
   }
   private get _max() {
-    return this._stateObj?.attributes.max_temp ?? 100;
+    return this._presetTemperature?.max ?? this._stateObj?.attributes.max_temp ?? 100;
   }
 
   // Snap a value to the configured step aligned to min, and clamp to [min, max].
@@ -318,6 +338,14 @@ export class BetterThermostatUINormalCard
 
   private _callService(type: string) {
     if (!this._stateObj) return;
+    const presetEntity = this._config?.preset_temperature_entity;
+    if (presetEntity) {
+      const value = this._targetTemperature.value;
+      if (type === "value" && value != null) {
+        setPresetTemperature(this.hass, presetEntity, value);
+      }
+      return;
+    }
     if (type === "high" || type === "low") {
       this.hass.callService("climate", "set_temperature", {
         entity_id: this._stateObj.entity_id,
@@ -333,7 +361,14 @@ export class BetterThermostatUINormalCard
   }
 
   private _debouncedCallService = simpleDebounce(
-    (target: "value" | "low" | "high") => this._callService(target),
+    (
+      target: "value" | "low" | "high",
+      config: BetterThermostatUINormalCardConfig | undefined,
+    ) => {
+      if (this.isConnected && this._config === config) {
+        this._callService(target);
+      }
+    },
     1000,
   );
 
@@ -358,7 +393,7 @@ export class BetterThermostatUINormalCard
       const attributes = this._stateObj?.attributes;
       if (!attributes) return;
       this._targetTemperature = {
-        value: attributes.temperature ?? undefined,
+        value: this._getTargetValue(),
         low: attributes.target_temp_low ?? undefined,
         high: attributes.target_temp_high ?? undefined,
       };
@@ -387,7 +422,7 @@ export class BetterThermostatUINormalCard
     if (target === "low" && this._targetTemperature.high != null)
       temp = Math.min(temp, this._snap(this._targetTemperature.high));
     this._targetTemperature = { ...this._targetTemperature, [target]: temp };
-    this._debouncedCallService(target);
+    this._debouncedCallService(target, this._config);
     this._scheduleHoldoffResync();
   }
 
@@ -452,6 +487,11 @@ export class BetterThermostatUINormalCard
   // local _targetTemperature (not the raw attribute) keeps the dial stable
   // mid-drag, same as core's ha-state-control-climate-temperature.
   private get _supportsTargetValue() {
+    if (this._config?.preset_temperature_entity) {
+      return (
+        this._presetTemperature != null && this._targetTemperature.value != null
+      );
+    }
     return (
       this._stateObj != null &&
       supportsFeature(
@@ -463,6 +503,7 @@ export class BetterThermostatUINormalCard
   }
   private get _supportsTargetRange() {
     return (
+      !this._config?.preset_temperature_entity &&
       this._stateObj != null &&
       supportsFeature(
         this._stateObj,
@@ -589,6 +630,7 @@ export class BetterThermostatUINormalCard
   // adjustable target (fan_only/dry, or a transient null setpoint).
   private _renderCircularSlider(active: boolean) {
     const stateObj = this._stateObj!;
+    const preset = this._presetTemperature;
     let sliderMode =
       SLIDER_MODES[(stateObj.state as HvacMode) || "off"] || "full";
     if (
@@ -629,7 +671,8 @@ export class BetterThermostatUINormalCard
         <ha-control-circular-slider
           .preventInteractionOnScroll=${this.preventInteractionOnScroll}
           .inactive=${!active}
-          .mode=${sliderMode}
+          .mode=${preset ? "full" : sliderMode}
+          title=${preset?.name ?? ""}
           .value=${this._targetTemperature.value}
           .min=${this._min}
           .max=${this._max}
@@ -664,7 +707,9 @@ export class BetterThermostatUINormalCard
       maximumFractionDigits: digits,
       minimumFractionDigits: digits,
     };
-    const unit = hideUnit ? "" : this.hass.config.unit_system.temperature;
+    const unit = hideUnit
+      ? ""
+      : this._presetTemperature?.unit ?? this.hass.config.unit_system.temperature;
     const formatted = formatNumber(
       temperature,
       this.hass.locale,
@@ -674,7 +719,7 @@ export class BetterThermostatUINormalCard
       return html`
         <ha-big-number
           .value=${temperature}
-          .unit=${this.hass.config.unit_system.temperature}
+          .unit=${unit}
           .hass=${this.hass}
           .formatOptions=${formatOptions}
         ></ha-big-number>

@@ -17,6 +17,7 @@
         "disable_buttons": "Turn off the plus/minus buttons",
 		"disable_slider": "Disable slider interaction",
         "disable_all_buttons": "Turn off all buttons",
+        "preset_temperature_entity": "Preset temperature entity for the control (optional)",
         "show_temperature_control": "Show temperature control",
         "collapsible_controls": "Collapsible controls",
         "show_current_as_primary": "Show current temperature as primary",
