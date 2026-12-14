@@ -97,6 +97,14 @@ describe("active preset temperature target", () => {
 });
 
 describe("preset temperature steps", () => {
+  it("preserves clamped endpoints when a value is snapped again before writing", () => {
+    const range = { min: 44.6, max: 86, step: 1 };
+    const preview = snapPresetTemperature(range, 85.6 + range.step);
+    expect(preview).toBe(86);
+    expect(snapPresetTemperature(range, preview)).toBe(86);
+    expect(snapPresetTemperature(range, 44)).toBe(44.6);
+  });
+
   it("keeps consecutive quarter-degree increments and decrements exact", () => {
     const range = { min: 5, max: 30, step: 0.25 };
     for (const [direction, expected] of [

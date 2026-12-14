@@ -40,6 +40,7 @@ export const isTemperatureControlVisible = (entity: BtClimateEntity) =>
     entity.attributes.target_temp_high != null);
 
 const PRESET_CHANGE_DELAY_MS = 2000;
+const PRESET_CONFIRMATION_TIMEOUT_MS = 10000;
 
 function fractionDigits(value: number): number {
   const [coefficient, exponent = "0"] = value.toString().split("e");
@@ -57,7 +58,7 @@ export class ClimateTemperatureControl extends LitElement {
 
   @property({ attribute: false }) public disablePresetControl = false;
 
-  @state() private _pendingPresetValue?: number;
+  @state() private _presetEdit?: { value: number; sent: boolean };
 
   private _presetChangeTimer?: number;
 
@@ -76,9 +77,29 @@ export class ClimateTemperatureControl extends LitElement {
     return this.hass!.config.unit_system.temperature === UNIT_F ? 1 : 0.5;
   }
 
-  disconnectedCallback(): void {
+  protected willUpdate(changed: PropertyValues): void {
+    const edit = this._presetEdit;
+    if (!edit) return;
+
+    const preset = this._presetTemperature;
+    if (
+      changed.has("presetTemperatureEntity") ||
+      !preset ||
+      this.disablePresetControl ||
+      !isAvailable(this.entity) ||
+      (edit.sent && preset.value === edit.value)
+    ) {
+      this._clearPresetEdit();
+    }
+  }
+
+  private _clearPresetEdit(): void {
     window.clearTimeout(this._presetChangeTimer);
-    this._pendingPresetValue = undefined;
+    this._presetEdit = undefined;
+  }
+
+  disconnectedCallback(): void {
+    this._clearPresetEdit();
     super.disconnectedCallback();
   }
 
@@ -96,29 +117,59 @@ export class ClimateTemperatureControl extends LitElement {
 
     const direction =
       (event.currentTarget as HTMLButtonElement).value === "+" ? 1 : -1;
-    const value = snapPresetTemperature(
-      preset,
-      (this._pendingPresetValue ?? preset.value) + direction * preset.step,
-    );
-    this._pendingPresetValue = value;
+    const edit = {
+      value: snapPresetTemperature(
+        preset,
+        (this._presetEdit?.value ?? preset.value) + direction * preset.step,
+      ),
+      sent: false,
+    };
+    this._presetEdit = edit;
     window.clearTimeout(this._presetChangeTimer);
-    this._presetChangeTimer = window.setTimeout(() => {
-      this._pendingPresetValue = undefined;
-      if (
-        this.isConnected &&
-        this.presetTemperatureEntity === entityId &&
-        !this.disablePresetControl &&
-        isAvailable(this.entity)
-      ) {
-        setPresetTemperature(this.hass, entityId, value);
-      }
-    }, PRESET_CHANGE_DELAY_MS);
+    this._presetChangeTimer = window.setTimeout(
+      () => void this._sendPresetEdit(entityId, edit),
+      PRESET_CHANGE_DELAY_MS,
+    );
+  }
+
+  private async _sendPresetEdit(
+    entityId: string,
+    edit: NonNullable<ClimateTemperatureControl["_presetEdit"]>,
+  ): Promise<void> {
+    if (this._presetEdit !== edit) return;
+    if (
+      !this.isConnected ||
+      this.presetTemperatureEntity !== entityId ||
+      this.disablePresetControl ||
+      !isAvailable(this.entity) ||
+      !this._presetTemperature
+    ) {
+      this._clearPresetEdit();
+      return;
+    }
+
+    // Keep using the requested value until the entity reports it. A click
+    // while the service is in flight must build on this value.
+    edit.sent = true;
+    const finish = () => {
+      if (this._presetEdit === edit) this._clearPresetEdit();
+    };
+    this._presetChangeTimer = window.setTimeout(
+      finish,
+      PRESET_CONFIRMATION_TIMEOUT_MS,
+    );
+    try {
+      await setPresetTemperature(this.hass, entityId, edit.value);
+    } catch (error) {
+      finish();
+      console.warn("Failed to set preset temperature", error);
+    }
   }
 
   private _renderPreset(
     preset: NonNullable<ReturnType<typeof getPresetTemperature>>,
   ) {
-    const value = this._pendingPresetValue ?? preset.value;
+    const value = this._presetEdit?.value ?? preset.value;
     const stepDigits = Math.min(fractionDigits(preset.step), 20);
     const formatted = formatNumber(value, this.hass.locale, {
       minimumFractionDigits: stepDigits,
