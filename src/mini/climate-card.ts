@@ -1,3 +1,4 @@
+import { getActivePresetTarget } from "../shared/preset-temperature";
 import {
   css,
   CSSResultGroup,
@@ -8,6 +9,7 @@ import {
 } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
+import { keyed } from "lit/directives/keyed.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { StyleInfo } from "lit/directives/style-map.js";
 import {
@@ -109,7 +111,8 @@ export class BetterThermostatUISmallCard
     const stateObj = this._stateObj;
     const controls: ClimateCardControl[] = [];
     if (
-      isTemperatureControlVisible(stateObj) &&
+      (this._activePresetTarget ||
+        isTemperatureControlVisible(stateObj)) &&
       this._config.show_temperature_control
     ) {
       controls.push("temperature_control");
@@ -151,6 +154,10 @@ export class BetterThermostatUISmallCard
 
   // hass is replaced on every state tick of ANY entity — only re-render for
   // changes the card actually displays.
+  private get _activePresetTarget() {
+    return getActivePresetTarget(this.hass, this._config?.entity, this._config);
+  }
+
   protected shouldUpdate(changed: PropertyValues): boolean {
     if (changed.size === 1 && changed.has("hass")) {
       const oldHass = changed.get("hass") as HomeAssistant | undefined;
@@ -158,6 +165,7 @@ export class BetterThermostatUISmallCard
         this._config?.entity,
         this._config?.window_sensor,
         this._config?.humidity_sensor,
+        this._activePresetTarget?.entityId,
       ]);
     }
     return true;
@@ -648,15 +656,27 @@ export class BetterThermostatUISmallCard
     const appearance = computeAppearance(this._config!);
 
     switch (this._activeControl) {
-      case "temperature_control":
+      case "temperature_control": {
+        const preset = this._activePresetTarget;
+        const presetEntity = preset ? preset.entityId ?? null : undefined;
+        // The input can emit a debounced change after its write target changes.
+        // Recreate the control so it can discard events from the old input.
         return html`
-          <mushroom-climate-temperature-control
-            .hass=${this.hass}
-            .entity=${entity}
-            .fill=${appearance.layout !== "horizontal"}
-          ></mushroom-climate-temperature-control>
+          ${keyed(
+            JSON.stringify([entity.entity_id, preset?.mode, presetEntity]),
+            html`
+              <better-thermostat-mini-temperature-control
+                .hass=${this.hass}
+                .entity=${entity}
+                .presetTemperatureEntity=${presetEntity}
+                .disablePresetControl=${this._config?.disable_slider ?? false}
+                .fill=${appearance.layout !== "horizontal"}
+              ></better-thermostat-mini-temperature-control>
+            `,
+          )}
           ${this.renderPresetFeature(entity)}
         `;
+      }
       case "hvac_mode_control":
         return html`
           <mushroom-climate-hvac-modes-control
@@ -713,7 +733,7 @@ export class BetterThermostatUISmallCard
         mushroom-state-item {
           cursor: pointer;
         }
-        mushroom-climate-temperature-control,
+        better-thermostat-mini-temperature-control,
         mushroom-climate-hvac-modes-control {
           flex: 1;
         }

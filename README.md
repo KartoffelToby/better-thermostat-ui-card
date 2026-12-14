@@ -34,6 +34,25 @@ You can configure the cards as you like, we use the latest HA UI Configuration t
 ![](/assets/3_16.png)
 ![](/assets/3_17.png)
 
+## Optional preset temperature control
+
+Enable **Adjust the active preset temperature** under **Interaction** to
+edit the temperature of the currently active Better Thermostat preset.
+The control follows preset changes and adjusts the thermostat target
+directly when no preset is active. If the active preset's number entity is
+missing or unavailable, the control blocks edits until it is available.
+
+```yaml
+type: custom:better-thermostat-normal-climate-card
+entity: climate.living_room
+control_active_preset: true
+```
+
+For the Mini card, also enable **Show temperature control**
+(`show_temperature_control: true`). The option is off by default. Existing
+`preset_temperature_entity` settings opt into the new automatic behavior
+and can be replaced with `control_active_preset: true`.
+
 ## Custom colors
 
 Both cards accept a `colors:` option to recolor HVAC modes and Better Thermostat presets — the dial, mode/preset buttons, badges and features follow the same colors. Use the color pickers in the visual editor ("Colors" section — only the HVAC modes and presets your entity actually exposes are offered; `off` is intentionally grey and has no picker), or set it in YAML. Values are HA theme color tokens (`red`, `deep-orange`, `light-green`, …) or any raw CSS color as escape hatch:

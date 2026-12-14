@@ -10,6 +10,7 @@ import { BetterThermostatUINormalCardConfig } from "./climate-card-config";
 import { CLIMATE_CARD_EDITOR_NAME, CLIMATE_ENTITY_DOMAINS } from "./const";
 import { isBtEntity } from "../shared/bt";
 import { createChainedLocalize } from "../shared/localize";
+import { controlsActivePreset } from "../shared/preset-temperature";
 import {
   computeColorLabel,
   computeColorsSchema,
@@ -105,6 +106,7 @@ export class NormalClimateCardEditor
         .data=${{
           ...this._config,
           low_battery_threshold: this._config?.low_battery_threshold ?? 10,
+          control_active_preset: controlsActivePreset(this._config),
         }}
         .schema=${schema}
         .computeLabel=${(schema: HaFormSchema) => {

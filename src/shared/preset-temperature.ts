@@ -1,0 +1,100 @@
+import memoizeOne from "memoize-one";
+import type { HomeAssistant } from "mushroom-cards/src/ha";
+import type { SharedBtCardConfig } from "./config";
+
+const findPresetNumber = memoizeOne(
+  (
+    entities: HomeAssistant["entities"],
+    deviceId: string,
+    key: string,
+    channelKey: string,
+  ) =>
+    Object.entries(entities).find(
+      ([id, entry]) =>
+        id.startsWith("number.") &&
+        entry.device_id === deviceId &&
+        entry.platform === "better_thermostat" &&
+        (entry.translation_key === key || entry.translation_key === channelKey),
+    )?.[0],
+);
+
+export function controlsActivePreset(config: SharedBtCardConfig | undefined) {
+  return (
+    config?.control_active_preset ?? Boolean(config?.preset_temperature_entity)
+  );
+}
+
+export function getActivePresetTarget(
+  hass: HomeAssistant | undefined,
+  climateEntityId: string | undefined,
+  config: SharedBtCardConfig | undefined,
+) {
+  // A previously configured preset entity opts the card into automatic mode.
+  if (!hass || !climateEntityId || !controlsActivePreset(config))
+    return undefined;
+
+  const climate = hass.states[climateEntityId];
+  const mode = climate?.attributes.preset_mode;
+  if (typeof mode !== "string" || !mode || mode === "none") return undefined;
+
+  // Translation keys stay stable when entity IDs are localized or renamed.
+  const deviceId = hass.entities?.[climateEntityId]?.device_id;
+  const key = `preset_${mode}`;
+  const channelKey = `${key}_${climate.state === "cool" ? "max" : "min"}`;
+  const entityId = deviceId
+    ? findPresetNumber(hass.entities, deviceId, key, channelKey)
+    : undefined;
+
+  return { mode, entityId };
+}
+
+export function getPresetTemperature(hass: HomeAssistant, entityId: string) {
+  if (!entityId.startsWith("number.")) return undefined;
+  const entity = hass.states[entityId];
+  if (!entity?.state.trim()) return undefined;
+  const value = Number(entity.state);
+  const { min, max, step } = entity.attributes;
+  if (
+    !Number.isFinite(value) ||
+    !Number.isFinite(min) ||
+    !Number.isFinite(max) ||
+    !Number.isFinite(step) ||
+    min >= max ||
+    step <= 0
+  ) {
+    return undefined;
+  }
+
+  return {
+    value,
+    min,
+    max,
+    step,
+    name: entity.attributes.friendly_name ?? entityId,
+    unit: entity.attributes.unit_of_measurement,
+  };
+}
+
+export function snapPresetTemperature(
+  { min, max, step }: { min: number; max: number; step: number },
+  value: number,
+): number {
+  if (value <= min) return min;
+  if (value >= max) return max;
+  const snapped = min + Math.round((value - min) / step) * step;
+  return Math.min(max, Math.max(min, Number(snapped.toPrecision(15))));
+}
+
+export function setPresetTemperature(
+  hass: HomeAssistant,
+  entityId: string,
+  value: number,
+) {
+  const preset = getPresetTemperature(hass, entityId);
+  if (!preset || !Number.isFinite(value)) return;
+
+  return hass.callService("number", "set_value", {
+    entity_id: entityId,
+    value: snapPresetTemperature(preset, value),
+  });
+}
