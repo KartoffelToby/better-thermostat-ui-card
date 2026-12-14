@@ -1,4 +1,5 @@
 import {
+  getActivePresetTarget,
   getPresetTemperature,
   setPresetTemperature,
 } from "../shared/preset-temperature";
@@ -21,6 +22,7 @@ import { CLIMATE_CARD_EDITOR_NAME, CLIMATE_CARD_NAME } from "./const";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { StyleInfo } from "lit/directives/style-map.js";
+import { keyed } from "lit/directives/keyed.js";
 import { classMap } from "lit/directives/class-map.js";
 import { BetterThermostatUINormalCardConfig } from "./climate-card-config";
 import {
@@ -130,6 +132,8 @@ export class BetterThermostatUINormalCard
   // `willUpdate` from overwriting the in-progress value from the hass state
   // updates. The circular slider fires `value-changing` events while dragging.
   private _isDragging = false;
+  private _targetKey = "";
+  private _targetVersion = 0;
   private _lastInteraction = 0;
   private _holdoffResyncTimer?: number;
   @state() private _selectTarget: "value" | "low" | "high" = "low";
@@ -196,6 +200,10 @@ export class BetterThermostatUINormalCard
 
   // hass is replaced on every state tick of ANY entity — only re-render for
   // changes the card actually displays.
+  private get _activePresetTarget() {
+    return getActivePresetTarget(this.hass, this._config?.entity, this._config);
+  }
+
   protected shouldUpdate(changed: PropertyValues): boolean {
     if (changed.size === 1 && changed.has("hass")) {
       const oldHass = changed.get("hass") as HomeAssistant | undefined;
@@ -203,7 +211,7 @@ export class BetterThermostatUINormalCard
         this._config?.entity,
         this._config?.window_sensor,
         this._config?.humidity_sensor,
-        this._config?.preset_temperature_entity,
+        this._activePresetTarget?.entityId,
       ]);
     }
     return true;
@@ -237,14 +245,19 @@ export class BetterThermostatUINormalCard
       throw new Error("Specify an entity from within the climate domain");
     }
 
+    this._resetTargetInteraction();
+    this._config = {
+      disable_buttons: true,
+      disable_slider: false,
+      ...config,
+    };
+  }
+
+  private _resetTargetInteraction() {
+    this._targetVersion++;
     this._isDragging = false;
     this._lastInteraction = 0;
     window.clearTimeout(this._holdoffResyncTimer);
-    this._config = {
-      disable_buttons: true,
-	  disable_slider: false,
-      ...config,
-    };
   }
 
   private _handleMoreInfo() {
@@ -258,6 +271,16 @@ export class BetterThermostatUINormalCard
 
   protected willUpdate(changed: PropertyValues) {
     if (changed.has("hass") || changed.has("_config")) {
+      const preset = this._activePresetTarget;
+      const key = JSON.stringify([
+        this._config?.entity,
+        preset?.mode,
+        preset?.entityId,
+      ]);
+      if (key !== this._targetKey) {
+        this._targetKey = key;
+        this._resetTargetInteraction();
+      }
       if (this._config?.entity) {
         this._stateObj = this.hass.states[
           this._config.entity
@@ -293,12 +316,12 @@ export class BetterThermostatUINormalCard
   }
 
   private get _presetTemperature() {
-    const entityId = this._config?.preset_temperature_entity;
+    const entityId = this._activePresetTarget?.entityId;
     return entityId ? getPresetTemperature(this.hass, entityId) : undefined;
   }
 
   private _getTargetValue() {
-    return this._config?.preset_temperature_entity
+    return this._activePresetTarget
       ? this._presetTemperature?.value
       : this._stateObj?.attributes.temperature ?? undefined;
   }
@@ -338,11 +361,11 @@ export class BetterThermostatUINormalCard
 
   private _callService(type: string) {
     if (!this._stateObj) return;
-    const presetEntity = this._config?.preset_temperature_entity;
-    if (presetEntity) {
+    const preset = this._activePresetTarget;
+    if (preset) {
       const value = this._targetTemperature.value;
-      if (type === "value" && value != null) {
-        setPresetTemperature(this.hass, presetEntity, value);
+      if (type === "value" && preset.entityId && value != null) {
+        setPresetTemperature(this.hass, preset.entityId, value);
       }
       return;
     }
@@ -361,11 +384,8 @@ export class BetterThermostatUINormalCard
   }
 
   private _debouncedCallService = simpleDebounce(
-    (
-      target: "value" | "low" | "high",
-      config: BetterThermostatUINormalCardConfig | undefined,
-    ) => {
-      if (this.isConnected && this._config === config) {
+    (target: "value" | "low" | "high", version: number) => {
+      if (this.isConnected && this._targetVersion === version) {
         this._callService(target);
       }
     },
@@ -401,7 +421,7 @@ export class BetterThermostatUINormalCard
   }
 
   disconnectedCallback() {
-    window.clearTimeout(this._holdoffResyncTimer);
+    this._resetTargetInteraction();
     super.disconnectedCallback();
   }
 
@@ -422,7 +442,7 @@ export class BetterThermostatUINormalCard
     if (target === "low" && this._targetTemperature.high != null)
       temp = Math.min(temp, this._snap(this._targetTemperature.high));
     this._targetTemperature = { ...this._targetTemperature, [target]: temp };
-    this._debouncedCallService(target, this._config);
+    this._debouncedCallService(target, this._targetVersion);
     this._scheduleHoldoffResync();
   }
 
@@ -432,6 +452,7 @@ export class BetterThermostatUINormalCard
   }
 
   private _valueChanged(ev: CustomEvent<{ value: number }>) {
+    if (!(ev.currentTarget as Element).isConnected) return;
     const value = ev.detail.value;
     if (isNaN(value)) return;
     // User finished dragging — commit value and stop ignoring hass updates.
@@ -443,6 +464,7 @@ export class BetterThermostatUINormalCard
     this._scheduleHoldoffResync();
   }
   private _valueChanging(ev: CustomEvent<{ value: number }>) {
+    if (!(ev.currentTarget as Element).isConnected) return;
     const value = ev.detail.value;
     if (isNaN(value)) return;
     // User is actively dragging; set flag so willUpdate doesn't reset
@@ -451,6 +473,7 @@ export class BetterThermostatUINormalCard
     this._targetTemperature = { ...this._targetTemperature, value };
   }
   private _lowChanged(ev: CustomEvent<{ value: number }>) {
+    if (!(ev.currentTarget as Element).isConnected) return;
     const value = ev.detail.value;
     if (isNaN(value)) return;
     this._isDragging = false;
@@ -461,12 +484,14 @@ export class BetterThermostatUINormalCard
     this._scheduleHoldoffResync();
   }
   private _lowChanging(ev: CustomEvent<{ value: number }>) {
+    if (!(ev.currentTarget as Element).isConnected) return;
     const value = ev.detail.value;
     if (isNaN(value)) return;
     this._isDragging = true;
     this._targetTemperature = { ...this._targetTemperature, low: value };
   }
   private _highChanged(ev: CustomEvent<{ value: number }>) {
+    if (!(ev.currentTarget as Element).isConnected) return;
     const value = ev.detail.value;
     if (isNaN(value)) return;
     this._isDragging = false;
@@ -477,6 +502,7 @@ export class BetterThermostatUINormalCard
     this._scheduleHoldoffResync();
   }
   private _highChanging(ev: CustomEvent<{ value: number }>) {
+    if (!(ev.currentTarget as Element).isConnected) return;
     const value = ev.detail.value;
     if (isNaN(value)) return;
     this._isDragging = true;
@@ -487,7 +513,7 @@ export class BetterThermostatUINormalCard
   // local _targetTemperature (not the raw attribute) keeps the dial stable
   // mid-drag, same as core's ha-state-control-climate-temperature.
   private get _supportsTargetValue() {
-    if (this._config?.preset_temperature_entity) {
+    if (this._activePresetTarget) {
       return (
         this._presetTemperature != null && this._targetTemperature.value != null
       );
@@ -503,7 +529,7 @@ export class BetterThermostatUINormalCard
   }
   private get _supportsTargetRange() {
     return (
-      !this._config?.preset_temperature_entity &&
+      !this._activePresetTarget &&
       this._stateObj != null &&
       supportsFeature(
         this._stateObj,
@@ -592,7 +618,7 @@ export class BetterThermostatUINormalCard
               maxWidth: controlMaxWidth,
             })}
           >
-            ${this._renderCircularSlider(active)}
+            ${keyed(this._targetVersion, this._renderCircularSlider(active))}
             <div class="info">
               ${this._renderLabel(windowOpen, doorOpen)}${this._renderPrimary(
                 showCurrentAsBig,

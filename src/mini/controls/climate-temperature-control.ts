@@ -53,7 +53,7 @@ export class ClimateTemperatureControl extends LitElement {
 
   @property({ attribute: false }) public entity!: BtClimateEntity;
 
-  @property({ attribute: false }) public presetTemperatureEntity?: string;
+  @property({ attribute: false }) public presetTemperatureEntity?: string | null;
 
   @property({ attribute: false }) public disablePresetControl = false;
 
@@ -155,7 +155,7 @@ export class ClimateTemperatureControl extends LitElement {
   }
 
   onValueChange(e: CustomEvent<{ value: number }>): void {
-    if (!this.isConnected || this.presetTemperatureEntity) return;
+    if (!this.isConnected || this.presetTemperatureEntity !== undefined) return;
     const value = e.detail.value;
     this.hass!.callService("climate", "set_temperature", {
       entity_id: this.entity.entity_id,
@@ -165,7 +165,7 @@ export class ClimateTemperatureControl extends LitElement {
 
   onLowValueChange(e: CustomEvent<{ value: number }>): void {
     if (!this.isConnected) return;
-    if (this.presetTemperatureEntity) return;
+    if (this.presetTemperatureEntity !== undefined) return;
     const value = e.detail.value;
     this.hass!.callService("climate", "set_temperature", {
       entity_id: this.entity.entity_id,
@@ -176,7 +176,7 @@ export class ClimateTemperatureControl extends LitElement {
 
   onHighValueChange(e: CustomEvent<{ value: number }>): void {
     if (!this.isConnected) return;
-    if (this.presetTemperatureEntity) return;
+    if (this.presetTemperatureEntity !== undefined) return;
     const value = e.detail.value;
     this.hass!.callService("climate", "set_temperature", {
       entity_id: this.entity.entity_id,
@@ -194,11 +194,11 @@ export class ClimateTemperatureControl extends LitElement {
     const min = this.entity.attributes.min_temp ?? 0;
     const max = this.entity.attributes.max_temp ?? 100;
     const supportsValue =
-      !this.presetTemperatureEntity &&
+      this.presetTemperatureEntity === undefined &&
       supportsFeature(this.entity, ClimateEntityFeature.TARGET_TEMPERATURE) &&
       this.entity.attributes.temperature != null;
     const supportsRange =
-      !this.presetTemperatureEntity &&
+      this.presetTemperatureEntity === undefined &&
       supportsFeature(
         this.entity,
         ClimateEntityFeature.TARGET_TEMPERATURE_RANGE,

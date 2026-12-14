@@ -1,3 +1,4 @@
+import { getActivePresetTarget } from "../shared/preset-temperature";
 import {
   css,
   CSSResultGroup,
@@ -110,7 +111,7 @@ export class BetterThermostatUISmallCard
     const stateObj = this._stateObj;
     const controls: ClimateCardControl[] = [];
     if (
-      (this._config.preset_temperature_entity ||
+      (this._activePresetTarget ||
         isTemperatureControlVisible(stateObj)) &&
       this._config.show_temperature_control
     ) {
@@ -153,6 +154,10 @@ export class BetterThermostatUISmallCard
 
   // hass is replaced on every state tick of ANY entity — only re-render for
   // changes the card actually displays.
+  private get _activePresetTarget() {
+    return getActivePresetTarget(this.hass, this._config?.entity, this._config);
+  }
+
   protected shouldUpdate(changed: PropertyValues): boolean {
     if (changed.size === 1 && changed.has("hass")) {
       const oldHass = changed.get("hass") as HomeAssistant | undefined;
@@ -160,7 +165,7 @@ export class BetterThermostatUISmallCard
         this._config?.entity,
         this._config?.window_sensor,
         this._config?.humidity_sensor,
-        this._config?.preset_temperature_entity,
+        this._activePresetTarget?.entityId,
       ]);
     }
     return true;
@@ -652,12 +657,13 @@ export class BetterThermostatUISmallCard
 
     switch (this._activeControl) {
       case "temperature_control": {
-        const presetEntity = this._config?.preset_temperature_entity;
+        const preset = this._activePresetTarget;
+        const presetEntity = preset ? preset.entityId ?? null : undefined;
         // The input can emit a debounced change after its write target changes.
         // Recreate the control so it can discard events from the old input.
         return html`
           ${keyed(
-            presetEntity || entity.entity_id,
+            JSON.stringify([entity.entity_id, preset?.mode, presetEntity]),
             html`
               <better-thermostat-mini-temperature-control
                 .hass=${this.hass}

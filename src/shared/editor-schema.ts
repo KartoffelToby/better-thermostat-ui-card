@@ -28,7 +28,7 @@ export const CLIMATE_LABELS: string[] = [
   "show_secondary",
   "disable_buttons",
   "disable_slider",
-  "preset_temperature_entity",
+  "control_active_preset",
   "disable_all_buttons",
   "disable_menu",
   "prevent_interaction_on_scroll",
@@ -175,8 +175,8 @@ export const computeInteractionSection = (): HaFormSchema =>
         ],
       },
       {
-        name: "preset_temperature_entity",
-        selector: { entity: { domain: "number" } },
+        name: "control_active_preset",
+        selector: { boolean: {} },
       },
     ],
   }) as any;
