@@ -1,0 +1,58 @@
+{
+  "common": {
+    "version": "bertsioa",
+    "current": "unekoa",
+    "current_humidity": "Uneko hezetasuna",
+    "current_temperature": "Uneko tenperatura",
+    "target_temperature": "Helburu-tenperatura"
+  },
+  "editor": {
+    "card": {
+      "climate": {
+        "disable_humidity": "Desaktibatu hezetasunaren bistaratzea",
+        "disable_eco": "Desaktibatu eco botoia",
+        "disable_presets": "Desaktibatu aurrezarpenen botoia",
+        "disable_menu": "Desgaitu menua",
+        "disable_battery_warning": "Desaktibatu bateriaren abisua",
+        "disable_buttons": "Desaktibatu gehi/ken botoiak",
+        "disable_slider": "Desgaitu graduatzailearekiko interakzioa",
+        "disable_all_buttons": "Desaktibatu botoi guztiak",
+        "show_temperature_control": "Erakutsi tenperatura-kontrola",
+        "collapsible_controls": "Kontrol tolesgarriak",
+        "show_current_as_primary": "Erakutsi uneko tenperatura nagusi gisa",
+        "show_secondary": "Erakutsi bigarren mailako informazioa",
+        "prevent_interaction_on_scroll": "Saihestu interakzioa korritzean",
+        "disable_connection_lost_warning": "Desaktibatu konexioa galtzearen abisua",
+        "disable_degraded_warning": "Desaktibatu modu degradatuaren abisua",
+        "debug_battery": "Arazketa: erakutsi bateriaren abisua",
+        "debug_connection": "Arazketa: erakutsi konexioa galtzearen abisua",
+        "debug_degraded": "Arazketa: erakutsi modu degradatuaren abisua",
+        "low_battery_threshold": "Bateria baxuaren abisu-atalasea (%)",
+        "section_display": "Bistaratzea",
+        "section_colors": "Koloreak",
+        "section_colors_helper": "Gainidatzi HVAC moduetarako eta aurrezarpenetarako erabiltzen diren koloreak. Aukeratu gaiaren kolore bat, edo garbitu hautatzaile bat balio lehenetsia leheneratzeko.",
+        "section_interaction": "Interakzioa",
+        "section_features": "Eginbideak",
+        "section_warnings": "Abisuak",
+        "section_sensors": "Kanpoko sentsoreak",
+        "window_sensor": "Leihoko sentsorea",
+        "humidity_sensor": "Hezetasun-sentsorea",
+        "not_bt_info": "Hautatutako entitatea ez da Better Thermostat entitate bat. Txartelak berarekin ere funtzionatzen du, baina leihoa irekita dagoen eta hezetasunaren egoerak erakusteko, dagozkien sentsoreak hautatu behar dituzu 'Kanpoko sentsoreak' atalean."
+      }
+    }
+  },
+  "extra_states": {
+    "window_open": "Leihoa irekita",
+    "door_open": "Atea irekita",
+    "eco": "Eco",
+    "summer": "Uda",
+    "cooling": "Hoztea",
+    "heating": "Berotzea",
+    "cooling_off": "Hoztea itzalita",
+    "heating_off": "Berotzea itzalita",
+    "degraded_mode": "Modu degradatua",
+    "connection_lost": "Konexioa galdu da: {name}",
+    "low_battery": "Bateria baxua: {name}",
+    "window_closed": "Leihoa itxita"
+  }
+}
