@@ -8,6 +8,7 @@ import * as hr from "../localize/languages/hr.json";
 import * as hu from "../localize/languages/hu.json";
 import * as da from "../localize/languages/da.json";
 import * as es from "../localize/languages/es.json";
+import * as eu from "../localize/languages/eu.json";
 import * as tr from "../localize/languages/tr.json";
 import * as it from "../localize/languages/it.json";
 import * as pt from "../localize/languages/pt.json";
@@ -42,6 +43,7 @@ const languages: Record<string, unknown> = {
   pl,
   da,
   es,
+  eu,
   tr,
   it,
   pt,
