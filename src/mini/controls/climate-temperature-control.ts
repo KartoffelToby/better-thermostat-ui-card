@@ -1,6 +1,7 @@
 import { mdiMinus, mdiPlus } from "@mdi/js";
 import {
   getPresetTemperature,
+  presetTemperatureFormatOptions,
   setPresetTemperature,
   snapPresetTemperature,
 } from "../../shared/preset-temperature";
@@ -41,12 +42,6 @@ export const isTemperatureControlVisible = (entity: BtClimateEntity) =>
 
 const PRESET_CHANGE_DELAY_MS = 2000;
 const PRESET_CONFIRMATION_TIMEOUT_MS = 10000;
-
-function fractionDigits(value: number): number {
-  const [coefficient, exponent = "0"] = value.toString().split("e");
-  const decimals = coefficient.split(".")[1]?.length ?? 0;
-  return Math.max(0, decimals - Number(exponent));
-}
 
 @customElement("better-thermostat-mini-temperature-control")
 export class ClimateTemperatureControl extends LitElement {
@@ -171,14 +166,11 @@ export class ClimateTemperatureControl extends LitElement {
     preset: NonNullable<ReturnType<typeof getPresetTemperature>>,
   ) {
     const value = this._presetEdit?.value ?? preset.value;
-    const stepDigits = Math.min(fractionDigits(preset.step), 20);
-    const formatted = formatNumber(value, this.hass.locale, {
-      minimumFractionDigits: stepDigits,
-      maximumFractionDigits: Math.min(
-        Math.max(stepDigits, fractionDigits(value)),
-        20,
-      ),
-    });
+    const formatted = formatNumber(
+      value,
+      this.hass.locale,
+      presetTemperatureFormatOptions(value, preset.step),
+    );
     const disabled = this.disablePresetControl || !isAvailable(this.entity);
 
     return html`

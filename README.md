@@ -105,8 +105,6 @@ colors:
 
 Available keys (19): `auto`, `cool`, `dry`, `fan_only`, `heat`, `heat_cool`, `off`, `idle`, `eco`, `away`, `boost`, `sleep`, `comfort`, `activity`, `home`, `summer`, `window_open`, `anomaly`, `humidity`.
 
-Themes can override the same colors globally via the `--bt-color-<key>` CSS variables (underscores become dashes, e.g. `--bt-color-fan-only`, `--bt-color-window-open`, `--bt-color-anomaly`); the legacy `--bt-state-*` RGB-triplet theme variables keep working as defaults.
-
 ## Goals
 
 - [X] Add better_thermostat support for showing the extra status

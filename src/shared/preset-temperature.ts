@@ -75,6 +75,26 @@ export function getPresetTemperature(hass: HomeAssistant, entityId: string) {
   };
 }
 
+function fractionDigits(value: number): number {
+  const [coefficient, exponent = "0"] = value.toString().split("e");
+  const decimals = coefficient.split(".")[1]?.length ?? 0;
+  return Math.max(0, decimals - Number(exponent));
+}
+
+export function presetTemperatureFormatOptions(
+  value: number,
+  step: number,
+): Intl.NumberFormatOptions {
+  const stepDigits = Math.min(fractionDigits(step), 20);
+  return {
+    minimumFractionDigits: stepDigits,
+    maximumFractionDigits: Math.min(
+      Math.max(stepDigits, fractionDigits(value)),
+      20,
+    ),
+  };
+}
+
 export function snapPresetTemperature(
   { min, max, step }: { min: number; max: number; step: number },
   value: number,

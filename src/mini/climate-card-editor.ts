@@ -102,7 +102,8 @@ export class ClimateCardEditor
     );
     if (colorLabel !== undefined) return colorLabel;
     if (GENERIC_LABELS.includes(schema.name)) {
-      return localize(`editor.card.generic.${schema.name}`);
+      const label = localize(`editor.card.generic.${schema.name}`);
+      if (label) return label;
     }
     if (CLIMATE_LABELS.includes(schema.name)) {
       return localize(`editor.card.climate.${schema.name}`);

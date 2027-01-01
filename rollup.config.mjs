@@ -6,6 +6,7 @@ import typescript from "@rollup/plugin-typescript";
 import serve from "rollup-plugin-serve";
 import ignore from "./rollup-ignore-plugin.js";
 import { createRequire } from "module";
+import { resolve } from "node:path";
 
 const require = createRequire(import.meta.url);
 
@@ -34,10 +35,29 @@ const serveOptions = {
 const shimViteImportMetaGlob = {
   name: "shim-vite-import-meta-glob",
   transform(code, id) {
-    if (id.endsWith("mushroom-cards/src/localize.ts")) {
-      return code.replace(/import\.meta\.glob(?:<[^>]*>)?\([\s\S]*?\);/, "{};");
+    if (!id.endsWith("/mushroom-cards/src/localize.ts")) return null;
+
+    const glob = /import\.meta\.glob(?:<[^>]*>)?\([\s\S]*?\);/;
+    if (!glob.test(code)) {
+      this.error("Expected a translation glob in Mushroom's localizer");
     }
-    return null;
+    // Share the bundled tables with the editor's synchronous lookup while
+    // preserving the promise-based loader interface of Mushroom's controller.
+    const tables = JSON.stringify(resolve("src/shared/mushroom-translations.ts"));
+    return (
+      `import { mushroomLanguages } from ${tables};\n` +
+      code.replace(
+        glob,
+        `Object.fromEntries(
+          Object.entries(mushroomLanguages)
+            .filter(([language]) => language !== "en")
+            .map(([language, table]) => [
+              "./translations/" + language + ".json",
+              () => Promise.resolve(table),
+            ]),
+        );`,
+      )
+    );
   },
 };
 

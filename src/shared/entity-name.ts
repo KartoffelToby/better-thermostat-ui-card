@@ -40,7 +40,7 @@ export const computeEntityName = (
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const formatter = (hass as any).formatEntityName;
     return (
-      (name !== undefined ? formatter(stateObj, name) : formatter(stateObj)) ||
+      (name ? formatter(stateObj, name) : formatter(stateObj)) ||
       ""
     );
   }

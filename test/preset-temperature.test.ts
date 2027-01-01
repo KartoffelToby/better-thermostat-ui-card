@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { HomeAssistant } from "mushroom-cards/src/ha";
 import {
   getActivePresetTarget,
+  presetTemperatureFormatOptions,
   snapPresetTemperature,
 } from "../src/shared/preset-temperature";
 
@@ -118,4 +119,12 @@ describe("preset temperature steps", () => {
       expect(value).toBe(expected);
     }
   });
+});
+
+it("displays a fractional preset value even with a whole degree step", () => {
+  const value = 44.6;
+  expect(
+    new Intl.NumberFormat("en-US", presetTemperatureFormatOptions(value, 1))
+      .format(value),
+  ).toBe("44.6");
 });

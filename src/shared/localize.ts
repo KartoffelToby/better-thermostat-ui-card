@@ -30,8 +30,7 @@ import * as kr from "../localize/languages/kr.json";
 import * as lt from "../localize/languages/lt.json";
 import * as ptBR from "../localize/languages/pt-BR.json";
 import { HomeAssistant } from "mushroom-cards/src/ha";
-import * as mushroomEn from "mushroom-cards/src/translations/en.json";
-import * as mushroomDe from "mushroom-cards/src/translations/de.json";
+import { mushroomLanguages } from "./mushroom-translations";
 
 const languages: Record<string, unknown> = {
   en,
@@ -65,11 +64,6 @@ const languages: Record<string, unknown> = {
   kr,
   lt,
   "pt-BR": ptBR,
-};
-
-const mushroomLanguages: Record<string, unknown> = {
-  en: mushroomEn,
-  de: mushroomDe,
 };
 
 const DEFAULT_LANG = "en";

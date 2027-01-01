@@ -4,6 +4,7 @@ import { join } from "node:path";
 import setupCustomlocalize, {
   createChainedLocalize,
   localize,
+  localizeMushroomSelectorValue,
 } from "../src/shared/localize";
 
 const hassFor = (language: string, backend: Record<string, string> = {}) =>
@@ -52,6 +53,15 @@ describe("createChainedLocalize", () => {
   it("prefers the card's own translations", () => {
     const chained = createChainedLocalize(hassFor("en"));
     expect(chained("editor.card.climate.section_display")).toBe("Display");
+  });
+
+  it("resolves French Mushroom editor labels and selector values", () => {
+    const hass = hassFor("fr");
+    const chained = createChainedLocalize(hass);
+    expect(chained("editor.card.generic.layout")).toBe("Disposition");
+    expect(localizeMushroomSelectorValue(hass, "layout.options.vertical")).toBe(
+      "Disposition verticale",
+    );
   });
 
   it("falls back to hass.localize for unknown keys", () => {

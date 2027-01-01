@@ -1,6 +1,7 @@
 import {
   getActivePresetTarget,
   getPresetTemperature,
+  presetTemperatureFormatOptions,
   setPresetTemperature,
 } from "../shared/preset-temperature";
 import { CSSResultGroup, html, nothing, PropertyValues } from "lit";
@@ -737,14 +738,13 @@ export class BetterThermostatUINormalCard
 
   private _renderTarget(temperature: number, big = false, hideUnit = false) {
     const digits = this._step.toString().split(".")?.[1]?.length ?? 0;
-    const formatOptions: Intl.NumberFormatOptions = {
-      maximumFractionDigits: digits,
-      minimumFractionDigits: digits,
-    };
+    const preset = this._presetTemperature;
+    const formatOptions = preset
+      ? presetTemperatureFormatOptions(temperature, preset.step)
+      : { maximumFractionDigits: digits, minimumFractionDigits: digits };
     const unit = hideUnit
       ? ""
-      : (this._presetTemperature?.unit ??
-        this.hass.config.unit_system.temperature);
+      : (preset?.unit ?? this.hass.config.unit_system.temperature);
     const formatted = formatNumber(
       temperature,
       this.hass.locale,
