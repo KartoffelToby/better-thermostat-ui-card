@@ -14,7 +14,7 @@
         "disable_menu": "Menü letiltása",
         "disable_battery_warning": "Akkumulátor figyelmeztetés letiltása",
         "disable_buttons": "Plusz/mínusz gombok letiltása",
-		"disable_slider": "Csúszka letiltása",
+        "disable_slider": "Csúszka letiltása",
         "show_temperature_control": "Hőmérséklet-szabályzó megjelenítése",
         "collapsible_controls": "Összecsukható vezérlők",
         "show_current_as_primary": "Jelenlegi hőmérséklet megjelenítése elsődlegesként",
@@ -26,7 +26,23 @@
         "section_display": "Megjelenítés",
         "section_interaction": "Interakció",
         "section_features": "Funkciók",
-        "section_warnings": "Figyelmeztetések"
+        "section_warnings": "Figyelmeztetések",
+        "disable_presets": "Előbeállítások gomb kikapcsolása",
+        "disable_all_buttons": "Összes gomb kikapcsolása",
+        "debug_battery": "Debug: Akkumulátor figyelmeztetés megjelenítése",
+        "debug_connection": "Debug: Kapcsolatvesztés figyelmeztetés megjelenítése",
+        "debug_degraded": "Debug: Korlátozott mód figyelmeztetés megjelenítése",
+        "section_colors": "Színek",
+        "section_colors_helper": "A HVAC módokhoz és előbeállításokhoz használt színek felülírása. Válassz egy témaszínt, vagy töröld a választót az alapértelmezett szín visszaállításához.",
+        "section_sensors": "Külső érzékelők",
+        "window_sensor": "Ablakérzékelő",
+        "humidity_sensor": "Páratartalom-érzékelő",
+        "not_bt_info": "A kiválasztott entitás nem Better Thermostat entitás. A kártya így is működik vele, de a nyitott ablak és a páratartalom állapotának megjelenítéséhez ki kell választanod a megfelelő érzékelőket a „Külső érzékelők” szakaszban.",
+        "control_active_preset": "Az aktív előbeállítás hőmérsékletének módosítása",
+        "disable_anomaly_warning": "Meghibásodási figyelmeztetések kikapcsolása",
+        "debug_anomaly": "Debug: Meghibásodási figyelmeztetés megjelenítése",
+        "color_idle": "Tétlen",
+        "color_anomaly": "Meghibásodás"
       }
     }
   },
@@ -38,6 +54,19 @@
     "heating": "Fűtés",
     "cooling_off": "Hűtés kikapcsolva",
     "heating_off": "Fűtés kikapcsolva",
-    "window_closed": "Ablak zárva"
+    "window_closed": "Ablak zárva",
+    "door_open": "Ajtó nyitva",
+    "degraded_mode": "Korlátozott mód",
+    "connection_lost": "Kapcsolat megszakadt: {name}",
+    "low_battery": "Alacsony akkumulátorszint: {name}",
+    "airing_finished": "Szellőztetés befejezve",
+    "valve_maintenance": "Szelepkarbantartás",
+    "devices_released": "Eszközök felszabadítva",
+    "anomaly_no_heat_delivery": "Nincs fűtőhatás",
+    "anomaly_no_heat_delivery_trv": "Nincs fűtőhatás: {name}",
+    "anomaly_valve_stuck_open": "A szelep nyitva ragadt",
+    "anomaly_valve_stuck_open_trv": "A szelep nyitva ragadt: {name}",
+    "anomaly_unexpected_rapid_loss": "Nyitott ablak gyanúja",
+    "anomaly_sustained_parasitic_loss": "Tartós hőveszteség"
   }
 }

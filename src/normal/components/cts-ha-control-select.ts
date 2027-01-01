@@ -75,12 +75,16 @@ export class HaControlSelect extends LitElement {
         @click=${this._handleOptionClick}
       >
         <div class="content">
-          ${option.path && option.path.trim().startsWith("M")
-            ? html`<cts-ha-svg-icon .path=${option.path}></cts-ha-svg-icon>`
-            : (option.icon ?? nothing)}
-          ${!this.hideOptionLabel && option.label
-            ? html`<span>${option.label}</span>`
-            : nothing}
+          ${
+            option.path && option.path.trim().startsWith("M")
+              ? html`<cts-ha-svg-icon .path=${option.path}></cts-ha-svg-icon>`
+              : (option.icon ?? nothing)
+          }
+          ${
+            !this.hideOptionLabel && option.label
+              ? html`<span>${option.label}</span>`
+              : nothing
+          }
         </div>
       </div>
     `;
@@ -96,13 +100,15 @@ export class HaControlSelect extends LitElement {
         @keydown=${this._handleKeydown}
         ?disabled=${this.disabled}
       >
-        ${this.options
-          ? repeat(
-              this.options,
-              (option) => option.value,
-              (option) => this._renderOption(option),
-            )
-          : nothing}
+        ${
+          this.options
+            ? repeat(
+                this.options,
+                (option) => option.value,
+                (option) => this._renderOption(option),
+              )
+            : nothing
+        }
       </div>
     `;
   }
@@ -184,7 +190,21 @@ export class HaControlSelect extends LitElement {
       border-radius: var(--control-select-button-border-radius);
       z-index: 0;
       outline: none;
-      transition: box-shadow 180ms ease-in-out;
+      transition:
+        box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .option {
+        transition:
+          box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+          color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+          scale 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+      }
+      .option:active {
+        scale: 0.96;
+        transition-duration: 100ms;
+      }
     }
     .option:focus-visible {
       box-shadow: 0 0 0 2px var(--control-select-color);
@@ -200,8 +220,8 @@ export class HaControlSelect extends LitElement {
       opacity: 0;
       border-radius: var(--control-select-button-border-radius);
       transition:
-        background-color ease-in-out 180ms,
-        opacity ease-in-out 80ms;
+        background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 140ms ease-out;
     }
     .option:hover::before {
       opacity: var(--control-select-focused-opacity);

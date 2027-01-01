@@ -37,7 +37,12 @@
         "section_sensors": "Kanpoko sentsoreak",
         "window_sensor": "Leihoko sentsorea",
         "humidity_sensor": "Hezetasun-sentsorea",
-        "not_bt_info": "Hautatutako entitatea ez da Better Thermostat entitate bat. Txartelak berarekin ere funtzionatzen du, baina leihoa irekita dagoen eta hezetasunaren egoerak erakusteko, dagozkien sentsoreak hautatu behar dituzu 'Kanpoko sentsoreak' atalean."
+        "not_bt_info": "Hautatutako entitatea ez da Better Thermostat entitate bat. Txartelak berarekin ere funtzionatzen du, baina leihoa irekita dagoen eta hezetasunaren egoerak erakusteko, dagozkien sentsoreak hautatu behar dituzu 'Kanpoko sentsoreak' atalean.",
+        "control_active_preset": "Doitu aurrezarpen aktiboaren tenperatura",
+        "disable_anomaly_warning": "Desgaitu matxura-abisuak",
+        "debug_anomaly": "Debug: Erakutsi matxura-abisua",
+        "color_idle": "Inaktibo",
+        "color_anomaly": "Matxura"
       }
     }
   },
@@ -53,6 +58,15 @@
     "degraded_mode": "Modu degradatua",
     "connection_lost": "Konexioa galdu da: {name}",
     "low_battery": "Bateria baxua: {name}",
-    "window_closed": "Leihoa itxita"
+    "window_closed": "Leihoa itxita",
+    "airing_finished": "Aireztatzea amaituta",
+    "valve_maintenance": "Balbularen mantentze-lana",
+    "devices_released": "Gailuak askatuta",
+    "anomaly_no_heat_delivery": "Bero-ekarpenik ez",
+    "anomaly_no_heat_delivery_trv": "Bero-ekarpenik ez: {name}",
+    "anomaly_valve_stuck_open": "Balbula irekita trabatuta",
+    "anomaly_valve_stuck_open_trv": "Balbula irekita trabatuta: {name}",
+    "anomaly_unexpected_rapid_loss": "Leiho irekia izan daiteke",
+    "anomaly_sustained_parasitic_loss": "Bero-galera iraunkorra"
   }
 }

@@ -39,7 +39,10 @@ export function isWindowOpen(
   config?: ExternalSensorsConfig,
 ): boolean {
   if (isBtEntity(stateObj)) {
-    return isOpenAttribute(stateObj.attributes?.window_open);
+    return (
+      isOpenAttribute(stateObj.attributes?.window_open) ||
+      stateObj.attributes?.heating_blocked_by === "window"
+    );
   }
   const sensorId = config?.window_sensor;
   if (!sensorId) return false;
@@ -48,14 +51,54 @@ export function isWindowOpen(
   return SENSOR_OPEN_STATES.includes(String(sensor.state).toLowerCase());
 }
 
-// Better Thermostat reports a configured door contact separately from the
-// window contact; both suspend heating. The card has no door sensor option
-// for plain climate entities.
 export function isDoorOpen(
   stateObj: { attributes?: Record<string, unknown> } | undefined,
 ): boolean {
   return (
-    isBtEntity(stateObj) && isOpenAttribute(stateObj?.attributes?.door_open)
+    isBtEntity(stateObj) &&
+    (isOpenAttribute(stateObj?.attributes?.door_open) ||
+      stateObj?.attributes?.heating_blocked_by === "door")
+  );
+}
+
+export function isAiringFinished(
+  hass: HomeAssistant | undefined,
+  stateObj: any,
+  config?: ExternalSensorsConfig,
+): boolean {
+  return (
+    isBtEntity(stateObj) &&
+    stateObj.attributes?.airing === "finished" &&
+    isWindowOpen(hass, stateObj, config)
+  );
+}
+
+export function isValveMaintenance(
+  stateObj: { attributes?: Record<string, unknown> } | undefined,
+): boolean {
+  return (
+    isBtEntity(stateObj) &&
+    stateObj?.attributes?.heating_blocked_by === "valve_maintenance"
+  );
+}
+
+export function isDevicesReleased(
+  stateObj: { attributes?: Record<string, unknown> } | undefined,
+): boolean {
+  return (
+    isBtEntity(stateObj) &&
+    (stateObj?.attributes?.devices_released === true ||
+      stateObj?.attributes?.heating_blocked_by === "devices_released")
+  );
+}
+
+export function isSummerMode(
+  stateObj: { attributes?: Record<string, unknown> } | undefined,
+): boolean {
+  return (
+    stateObj?.attributes?.call_for_heat === false ||
+    (isBtEntity(stateObj) &&
+      stateObj?.attributes?.heating_blocked_by === "no_call_for_heat")
   );
 }
 

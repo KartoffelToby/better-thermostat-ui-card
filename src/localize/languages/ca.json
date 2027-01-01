@@ -14,7 +14,7 @@
         "disable_menu": "Desactivar menú",
         "disable_battery_warning": "Desactivar advertència de bateria",
         "disable_buttons": "Desactivar botons de més/menys",
-		"disable_slider": "Desactivar el lliscador",
+        "disable_slider": "Desactivar el lliscador",
         "show_temperature_control": "Mostra el control de temperatura",
         "collapsible_controls": "Controls plegables",
         "show_current_as_primary": "Mostra la temperatura actual com a principal",
@@ -26,7 +26,23 @@
         "section_display": "Visualització",
         "section_interaction": "Interacció",
         "section_features": "Funcionalitats",
-        "section_warnings": "Avisos"
+        "section_warnings": "Avisos",
+        "disable_presets": "Desactivar el botó de predefinits",
+        "disable_all_buttons": "Desactivar tots els botons",
+        "debug_battery": "Depuració: Mostrar advertència de bateria",
+        "debug_connection": "Depuració: Mostrar avís de pèrdua de connexió",
+        "debug_degraded": "Depuració: Mostrar avís de mode degradat",
+        "section_colors": "Colors",
+        "section_colors_helper": "Substitueix els colors utilitzats per als modes HVAC i els predefinits. Tria un color del tema o esborra un selector per restaurar el valor per defecte.",
+        "section_sensors": "Sensors externs",
+        "window_sensor": "Sensor de finestra",
+        "humidity_sensor": "Sensor d'humitat",
+        "not_bt_info": "L'entitat seleccionada no és una entitat de Better Thermostat. La targeta continua funcionant, però per mostrar els estats de finestra oberta i d'humitat cal seleccionar els sensors corresponents a la secció «Sensors externs».",
+        "control_active_preset": "Ajusta la temperatura del preajust actiu",
+        "disable_anomaly_warning": "Desactiva els avisos d'avaria",
+        "debug_anomaly": "Depuració: Mostra l'avís d'avaria",
+        "color_idle": "Inactiu",
+        "color_anomaly": "Avaria"
       }
     }
   },
@@ -38,6 +54,19 @@
     "heating": "Escalfament",
     "cooling_off": "Refredament apagat",
     "heating_off": "Escalfament apagat",
-    "window_closed": "Finestra tancada"
+    "window_closed": "Finestra tancada",
+    "door_open": "Porta oberta",
+    "degraded_mode": "Mode degradat",
+    "connection_lost": "Connexió perduda: {name}",
+    "low_battery": "Bateria baixa: {name}",
+    "airing_finished": "Ventilació finalitzada",
+    "valve_maintenance": "Manteniment de la vàlvula",
+    "devices_released": "Dispositius alliberats",
+    "anomaly_no_heat_delivery": "Sense emissió de calor",
+    "anomaly_no_heat_delivery_trv": "Sense emissió de calor: {name}",
+    "anomaly_valve_stuck_open": "Vàlvula encallada oberta",
+    "anomaly_valve_stuck_open_trv": "Vàlvula encallada oberta: {name}",
+    "anomaly_unexpected_rapid_loss": "Possible finestra oberta",
+    "anomaly_sustained_parasitic_loss": "Pèrdua de calor sostinguda"
   }
 }

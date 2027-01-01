@@ -14,7 +14,7 @@
         "disable_menu": "Deaktiver menu",
         "disable_battery_warning": "Deaktiver batteriadvarsel",
         "disable_buttons": "Deaktiver plus/minus knapper",
-		"disable_slider": "Deaktiver skyder",
+        "disable_slider": "Deaktiver skyder",
         "show_temperature_control": "Vis temperaturkontrol",
         "collapsible_controls": "Sammenklappelige kontroller",
         "show_current_as_primary": "Vis nuværende temperatur som primær",
@@ -26,7 +26,23 @@
         "section_display": "Visning",
         "section_interaction": "Interaktion",
         "section_features": "Funktioner",
-        "section_warnings": "Advarsler"
+        "section_warnings": "Advarsler",
+        "disable_presets": "Deaktiver forudindstillingsknap",
+        "disable_all_buttons": "Deaktiver alle knapper",
+        "debug_battery": "Debug: Vis batteriadvarsel",
+        "debug_connection": "Debug: Vis advarsel om mistet forbindelse",
+        "debug_degraded": "Debug: Vis advarsel om forringet tilstand",
+        "section_colors": "Farver",
+        "section_colors_helper": "Tilsidesæt farverne for HVAC-tilstande og forudindstillinger. Vælg en temafarve, eller ryd en vælger for at gendanne standardfarven.",
+        "section_sensors": "Eksterne sensorer",
+        "window_sensor": "Vinduessensor",
+        "humidity_sensor": "Fugtighedssensor",
+        "not_bt_info": "Den valgte enhed er ikke en Better Thermostat-enhed. Kortet virker stadig med den, men for at vise tilstandene for åbent vindue og fugtighed skal du vælge de tilsvarende sensorer i sektionen 'Eksterne sensorer'.",
+        "control_active_preset": "Juster temperaturen for den aktive forudindstilling",
+        "disable_anomaly_warning": "Slå fejladvarsler fra",
+        "debug_anomaly": "Debug: Vis fejladvarsel",
+        "color_idle": "Inaktiv",
+        "color_anomaly": "Fejlfunktion"
       }
     }
   },
@@ -38,6 +54,19 @@
     "heating": "Opvarmning",
     "cooling_off": "Køling slukket",
     "heating_off": "Opvarmning slukket",
-    "window_closed": "Vindue lukket"
+    "window_closed": "Vindue lukket",
+    "door_open": "Dør åben",
+    "degraded_mode": "Forringet tilstand",
+    "connection_lost": "Forbindelse mistet: {name}",
+    "low_battery": "Lavt batteri: {name}",
+    "airing_finished": "Udluftning afsluttet",
+    "valve_maintenance": "Ventilvedligeholdelse",
+    "devices_released": "Enheder frigivet",
+    "anomaly_no_heat_delivery": "Ingen varmelevering",
+    "anomaly_no_heat_delivery_trv": "Ingen varmelevering: {name}",
+    "anomaly_valve_stuck_open": "Ventil sidder fast åben",
+    "anomaly_valve_stuck_open_trv": "Ventil sidder fast åben: {name}",
+    "anomaly_unexpected_rapid_loss": "Mistænkt åbent vindue",
+    "anomaly_sustained_parasitic_loss": "Vedvarende varmetab"
   }
 }

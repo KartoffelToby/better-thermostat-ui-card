@@ -30,11 +30,18 @@ export const THEME_COLORS = new Set([
   "disabled",
 ]);
 
-export function computeCssColor(color: string): string {
-  if (THEME_COLORS.has(color)) {
+export function computeCssColor(color: string | number[]): string {
+  if (
+    Array.isArray(color) &&
+    color.length === 3 &&
+    color.every((v) => typeof v === "number" && Number.isFinite(v))
+  ) {
+    return `rgb(${color[0]}, ${color[1]}, ${color[2]})`;
+  }
+  if (typeof color === "string" && THEME_COLORS.has(color)) {
     return `var(--${color}-color)`;
   }
-  return color;
+  return String(color);
 }
 
 // Alpha for any color value (including var() chains), without needing the

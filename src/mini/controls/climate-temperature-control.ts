@@ -54,7 +54,8 @@ export class ClimateTemperatureControl extends LitElement {
 
   @property({ attribute: false }) public entity!: BtClimateEntity;
 
-  @property({ attribute: false }) public presetTemperatureEntity?: string | null;
+  @property({ attribute: false }) public presetTemperatureEntity?:
+    string | null;
 
   @property({ attribute: false }) public disablePresetControl = false;
 
@@ -276,46 +277,50 @@ export class ClimateTemperatureControl extends LitElement {
     return html`
       <mushroom-button-group .fill=${this.fill} ?rtl=${rtl}>
         ${preset ? this._renderPreset(preset) : nothing}
-        ${supportsValue
-          ? html`
-              <mushroom-input-number
-                .locale=${this.hass.locale}
-                .value=${value}
-                .step=${this._stepSize}
-                .min=${min}
-                .max=${max}
-                .disabled=${!available}
-                .formatOptions=${formatOptions}
-                @change=${this.onValueChange}
-              ></mushroom-input-number>
-            `
-          : nothing}
-        ${supportsRange
-          ? html`
-              <mushroom-input-number
-                style=${styleMap(modeStyle("heat"))}
-                .locale=${this.hass.locale}
-                .value=${low}
-                .step=${this._stepSize}
-                .min=${min}
-                .max=${max}
-                .disabled=${!available}
-                .formatOptions=${formatOptions}
-                @change=${this.onLowValueChange}
-              ></mushroom-input-number
-              ><mushroom-input-number
-                style=${styleMap(modeStyle("cool"))}
-                .locale=${this.hass.locale}
-                .value=${high}
-                .step=${this._stepSize}
-                .min=${min}
-                .max=${max}
-                .disabled=${!available}
-                .formatOptions=${formatOptions}
-                @change=${this.onHighValueChange}
-              ></mushroom-input-number>
-            `
-          : nothing}
+        ${
+          supportsValue
+            ? html`
+                <mushroom-input-number
+                  .locale=${this.hass.locale}
+                  .value=${value}
+                  .step=${this._stepSize}
+                  .min=${min}
+                  .max=${max}
+                  .disabled=${!available}
+                  .formatOptions=${formatOptions}
+                  @change=${this.onValueChange}
+                ></mushroom-input-number>
+              `
+            : nothing
+        }
+        ${
+          supportsRange
+            ? html`
+                <mushroom-input-number
+                  style=${styleMap(modeStyle("heat"))}
+                  .locale=${this.hass.locale}
+                  .value=${low}
+                  .step=${this._stepSize}
+                  .min=${min}
+                  .max=${max}
+                  .disabled=${!available}
+                  .formatOptions=${formatOptions}
+                  @change=${this.onLowValueChange}
+                ></mushroom-input-number
+                ><mushroom-input-number
+                  style=${styleMap(modeStyle("cool"))}
+                  .locale=${this.hass.locale}
+                  .value=${high}
+                  .step=${this._stepSize}
+                  .min=${min}
+                  .max=${max}
+                  .disabled=${!available}
+                  .formatOptions=${formatOptions}
+                  @change=${this.onHighValueChange}
+                ></mushroom-input-number>
+              `
+            : nothing
+        }
       </mushroom-button-group>
     `;
   }

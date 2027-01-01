@@ -13,7 +13,7 @@
         "disable_menu": "Isključi prikaz izbornika",
         "disable_battery_warning": "Isključi upozorenje baterije",
         "disable_buttons": "Isključi prikaz plus/minus gumbi",
-		"disable_slider": "Isključi klizni regulator",
+        "disable_slider": "Isključi klizni regulator",
         "show_current_as_primary": "Prikaži trenutnu temperaturu kao primarnu",
         "show_secondary": "Prikaži sekundarne informacije",
         "prevent_interaction_on_scroll": "Spriječi interakciju pri pomicanju",
@@ -26,7 +26,23 @@
         "section_display": "Prikaz",
         "section_interaction": "Interakcija",
         "section_features": "Značajke",
-        "section_warnings": "Upozorenja"
+        "section_warnings": "Upozorenja",
+        "disable_presets": "Isključi gumb za predloške",
+        "disable_all_buttons": "Isključi sve gumbe",
+        "debug_battery": "Debug: Prikaži upozorenje baterije",
+        "debug_connection": "Debug: Prikaži upozorenje o gubitku veze",
+        "debug_degraded": "Debug: Prikaži upozorenje o degradiranom načinu",
+        "section_colors": "Boje",
+        "section_colors_helper": "Promijenite boje koje se koriste za HVAC načine rada i predloške. Odaberite boju teme ili očistite odabir za vraćanje zadane boje.",
+        "section_sensors": "Vanjski senzori",
+        "window_sensor": "Senzor prozora",
+        "humidity_sensor": "Senzor vlažnosti",
+        "not_bt_info": "Odabrani entitet nije Better Thermostat entitet. Kartica i dalje radi s njim, ali za prikaz stanja otvorenog prozora i vlažnosti morate odabrati odgovarajuće senzore u odjeljku 'Vanjski senzori'.",
+        "control_active_preset": "Prilagodi temperaturu aktivne postavke",
+        "disable_anomaly_warning": "Isključi upozorenja o kvaru",
+        "debug_anomaly": "Debug: Prikaži upozorenje o kvaru",
+        "color_idle": "Neaktivno",
+        "color_anomaly": "Kvar"
       }
     }
   },
@@ -38,6 +54,19 @@
     "cooling": "Hlađenje",
     "heating": "Grijanje",
     "cooling_off": "Hlađenje isključeno",
-    "heating_off": "Grijanje isključeno"
+    "heating_off": "Grijanje isključeno",
+    "door_open": "Vrata otvorena",
+    "degraded_mode": "Degradirani način",
+    "connection_lost": "Veza izgubljena: {name}",
+    "low_battery": "Slaba baterija: {name}",
+    "airing_finished": "Provjetravanje završeno",
+    "valve_maintenance": "Održavanje ventila",
+    "devices_released": "Uređaji oslobođeni",
+    "anomaly_no_heat_delivery": "Nema učinka grijanja",
+    "anomaly_no_heat_delivery_trv": "Nema učinka grijanja: {name}",
+    "anomaly_valve_stuck_open": "Ventil zaglavljen otvoren",
+    "anomaly_valve_stuck_open_trv": "Ventil zaglavljen otvoren: {name}",
+    "anomaly_unexpected_rapid_loss": "Sumnja na otvoren prozor",
+    "anomaly_sustained_parasitic_loss": "Trajni gubitak topline"
   }
 }

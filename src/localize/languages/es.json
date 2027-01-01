@@ -14,7 +14,7 @@
         "disable_menu": "Deshabilitar menú",
         "disable_battery_warning": "Deshabilitar alerta de batería",
         "disable_buttons": "Deshabilitar botones más/menos",
-		"disable_slider": "Deshabilitar deslizador",
+        "disable_slider": "Deshabilitar deslizador",
         "show_temperature_control": "Mostrar control de temperatura",
         "collapsible_controls": "Controles plegables",
         "show_current_as_primary": "Mostrar temperatura actual como principal",
@@ -26,7 +26,23 @@
         "section_display": "Pantalla",
         "section_interaction": "Interacción",
         "section_features": "Funciones",
-        "section_warnings": "Advertencias"
+        "section_warnings": "Advertencias",
+        "disable_presets": "Desactivar el botón de preajustes",
+        "disable_all_buttons": "Desactivar todos los botones",
+        "debug_battery": "Depuración: Mostrar alerta de batería",
+        "debug_connection": "Depuración: Mostrar aviso de pérdida de conexión",
+        "debug_degraded": "Depuración: Mostrar aviso de modo degradado",
+        "section_colors": "Colores",
+        "section_colors_helper": "Sustituye los colores usados para los modos HVAC y los preajustes. Elige un color del tema o borra un selector para restaurar el valor predeterminado.",
+        "section_sensors": "Sensores externos",
+        "window_sensor": "Sensor de ventana",
+        "humidity_sensor": "Sensor de humedad",
+        "not_bt_info": "La entidad seleccionada no es una entidad de Better Thermostat. La tarjeta sigue funcionando con ella, pero para mostrar los estados de ventana abierta y humedad debes seleccionar los sensores correspondientes en la sección «Sensores externos».",
+        "control_active_preset": "Ajustar la temperatura del ajuste preestablecido activo",
+        "disable_anomaly_warning": "Desactivar las alertas de fallo",
+        "debug_anomaly": "Depuración: Mostrar alerta de fallo",
+        "color_idle": "Inactivo",
+        "color_anomaly": "Fallo"
       }
     }
   },
@@ -38,6 +54,19 @@
     "heating": "Calefacción",
     "cooling_off": "Enfriamiento apagado",
     "heating_off": "Calefacción apagada",
-    "window_closed": "Ventana cerrada"
+    "window_closed": "Ventana cerrada",
+    "door_open": "Puerta abierta",
+    "degraded_mode": "Modo degradado",
+    "connection_lost": "Conexión perdida: {name}",
+    "low_battery": "Batería baja: {name}",
+    "airing_finished": "Ventilación finalizada",
+    "valve_maintenance": "Mantenimiento de válvula",
+    "devices_released": "Dispositivos liberados",
+    "anomaly_no_heat_delivery": "Sin aporte de calor",
+    "anomaly_no_heat_delivery_trv": "Sin aporte de calor: {name}",
+    "anomaly_valve_stuck_open": "Válvula atascada abierta",
+    "anomaly_valve_stuck_open_trv": "Válvula atascada abierta: {name}",
+    "anomaly_unexpected_rapid_loss": "Posible ventana abierta",
+    "anomaly_sustained_parasitic_loss": "Pérdida de calor sostenida"
   }
 }

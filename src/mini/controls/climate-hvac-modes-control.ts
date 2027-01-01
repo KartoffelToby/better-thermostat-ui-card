@@ -3,7 +3,6 @@ import { customElement, property } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { StyleInfo } from "lit/directives/style-map.js";
 import {
-  compareClimateHvacModes,
   computeRTL,
   HomeAssistant,
   HvacMode,
@@ -91,9 +90,11 @@ export class ClimateHvacModesControl extends LitElement {
   protected render(): TemplateResult {
     const rtl = computeRTL(this.hass);
 
-    const modes = (this.entity.attributes.hvac_modes ?? [])
-      .filter((mode) => (this.modes ?? []).includes(mode))
-      .sort(compareClimateHvacModes);
+    const entityModes = this.entity.attributes.hvac_modes ?? [];
+    const modes =
+      Array.isArray(this.modes) && this.modes.length > 0
+        ? this.modes.filter((mode) => entityModes.includes(mode))
+        : entityModes;
 
     const presetModes = this.entity.attributes.preset_modes || [];
     const hasEco =
@@ -128,7 +129,7 @@ export class ClimateHvacModesControl extends LitElement {
 
   private renderModeButton(mode: HvacMode) {
     const iconStyle: StyleInfo = {};
-    const color = mode === "off" ? "var(--bt-color-grey)" : climateColor(mode);
+    const color = climateColor(mode);
     if (mode === this.entity.state) {
       iconStyle["--icon-color"] = color;
       iconStyle["--bg-color"] = alphaColor(color, 0.2);

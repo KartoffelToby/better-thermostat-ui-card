@@ -14,7 +14,7 @@
         "disable_menu": "Dezactivează meniul",
         "disable_battery_warning": "Dezactivează avertizarea bateriei",
         "disable_buttons": "Dezactivează butoanele plus/minus",
-		"disable_slider": "Dezactivează glisorul",
+        "disable_slider": "Dezactivează glisorul",
         "show_temperature_control": "Afișează controlul temperaturii",
         "collapsible_controls": "Controale pliabile",
         "show_current_as_primary": "Afișează temperatura curentă ca principală",
@@ -26,7 +26,23 @@
         "section_display": "Afișare",
         "section_interaction": "Interacțiune",
         "section_features": "Funcționalități",
-        "section_warnings": "Avertismente"
+        "section_warnings": "Avertismente",
+        "disable_presets": "Dezactivează butonul de presetări",
+        "disable_all_buttons": "Dezactivează toate butoanele",
+        "debug_battery": "Depanare: Afișează avertizarea bateriei",
+        "debug_connection": "Depanare: Afișează avertismentul de pierdere a conexiunii",
+        "debug_degraded": "Depanare: Afișează avertismentul de mod degradat",
+        "section_colors": "Culori",
+        "section_colors_helper": "Înlocuiește culorile folosite pentru modurile HVAC și presetări. Alege o culoare din temă sau golește un selector pentru a restabili valoarea implicită.",
+        "section_sensors": "Senzori externi",
+        "window_sensor": "Senzor de fereastră",
+        "humidity_sensor": "Senzor de umiditate",
+        "not_bt_info": "Entitatea selectată nu este o entitate Better Thermostat. Cardul funcționează în continuare cu ea, dar pentru a afișa stările de fereastră deschisă și umiditate trebuie să selectezi senzorii corespunzători în secțiunea „Senzori externi”.",
+        "control_active_preset": "Reglează temperatura presetării active",
+        "disable_anomaly_warning": "Dezactivează avertismentele de defecțiune",
+        "debug_anomaly": "Debug: Afișează avertisment de defecțiune",
+        "color_idle": "Inactiv",
+        "color_anomaly": "Defecțiune"
       }
     }
   },
@@ -38,6 +54,19 @@
     "heating": "Încălzire",
     "cooling_off": "Răcire oprită",
     "heating_off": "Încălzire oprită",
-    "window_closed": "Fereastră închisă"
+    "window_closed": "Fereastră închisă",
+    "door_open": "Ușă deschisă",
+    "degraded_mode": "Mod degradat",
+    "connection_lost": "Conexiune pierdută: {name}",
+    "low_battery": "Baterie descărcată: {name}",
+    "airing_finished": "Aerisire finalizată",
+    "valve_maintenance": "Întreținerea valvei",
+    "devices_released": "Dispozitive eliberate",
+    "anomaly_no_heat_delivery": "Fără aport de căldură",
+    "anomaly_no_heat_delivery_trv": "Fără aport de căldură: {name}",
+    "anomaly_valve_stuck_open": "Valvă blocată deschis",
+    "anomaly_valve_stuck_open_trv": "Valvă blocată deschis: {name}",
+    "anomaly_unexpected_rapid_loss": "Fereastră deschisă suspectată",
+    "anomaly_sustained_parasitic_loss": "Pierdere continuă de căldură"
   }
 }

@@ -7,13 +7,13 @@ import {
   optional,
   record,
   string,
+  union,
 } from "superstruct";
 import { ClimateColorsConfig } from "./climate-colors";
 
-// Config fields shared by the normal and mini cards.
 export type SharedBtCardConfig = {
   features?: any[];
-  // Per-mode/preset colors: theme token or raw CSS color.
+  hvac_modes?: string[];
   colors?: ClimateColorsConfig;
   collapsible_controls?: boolean;
   show_current_as_primary?: boolean;
@@ -31,18 +31,20 @@ export type SharedBtCardConfig = {
   disable_battery_warning?: boolean;
   disable_connection_lost_warning?: boolean;
   disable_degraded_warning?: boolean;
+  disable_anomaly_warning?: boolean;
   low_battery_threshold?: number;
   debug_battery?: boolean;
   debug_connection?: boolean;
   debug_degraded?: boolean;
-  // External sensors for non Better Thermostat entities
+  debug_anomaly?: boolean | string;
   window_sensor?: string;
   humidity_sensor?: string;
 };
 
 export const sharedBtConfigStruct = object({
   features: optional(array(any())),
-  colors: optional(record(string(), string())),
+  hvac_modes: optional(array(string())),
+  colors: optional(record(string(), union([string(), array(number())]))),
   collapsible_controls: optional(boolean()),
   show_current_as_primary: optional(boolean()),
   show_secondary: optional(boolean()),
@@ -59,10 +61,12 @@ export const sharedBtConfigStruct = object({
   disable_battery_warning: optional(boolean()),
   disable_connection_lost_warning: optional(boolean()),
   disable_degraded_warning: optional(boolean()),
+  disable_anomaly_warning: optional(boolean()),
   low_battery_threshold: optional(number()),
   debug_battery: optional(boolean()),
   debug_connection: optional(boolean()),
   debug_degraded: optional(boolean()),
+  debug_anomaly: optional(union([boolean(), string()])),
   window_sensor: optional(string()),
   humidity_sensor: optional(string()),
 });

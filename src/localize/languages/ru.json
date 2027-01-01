@@ -15,7 +15,7 @@
         "disable_battery_warning": "Отключить предупреждение о разряде батареи",
         "disable_buttons": "Отключить кнопку плюс/минус",
         "disable_all_buttons": "Отключить все кнопки",
-		    "disable_slider": "Отключить ползунок",
+        "disable_slider": "Отключить ползунок",
         "show_temperature_control": "Показать управление температурой",
         "collapsible_controls": "Сворачиваемые элементы управления",
         "show_current_as_primary": "Показывать текущую температуру как основную",
@@ -35,7 +35,14 @@
         "section_warnings": "Предупреждения",
         "section_sensors": "Внешние датчики",
         "window_sensor": "Датчик открытия окна",
-        "humidity_sensor": "Датчик влажности"
+        "humidity_sensor": "Датчик влажности",
+        "disable_presets": "Отключить кнопку предустановок",
+        "not_bt_info": "Выбранный объект не является объектом Better Thermostat. Карточка продолжит работать с ним, но для отображения состояний открытого окна и влажности необходимо выбрать соответствующие датчики в разделе «Внешние датчики».",
+        "control_active_preset": "Регулировать температуру активного режима",
+        "disable_anomaly_warning": "Отключить предупреждения о неисправностях",
+        "debug_anomaly": "Отладка: Показать предупреждение о неисправности",
+        "color_idle": "Ожидание",
+        "color_anomaly": "Неисправность"
       }
     }
   },
@@ -50,6 +57,16 @@
     "degraded_mode": "Ограниченный режим",
     "connection_lost": "Соединение потеряно: {name}",
     "low_battery": "Низкий заряд батареи: {name}",
-    "window_closed": "Окно закрыто"
+    "window_closed": "Окно закрыто",
+    "door_open": "Дверь открыта",
+    "airing_finished": "Проветривание завершено",
+    "valve_maintenance": "Обслуживание клапана",
+    "devices_released": "Устройства освобождены",
+    "anomaly_no_heat_delivery": "Нет теплоотдачи",
+    "anomaly_no_heat_delivery_trv": "Нет теплоотдачи: {name}",
+    "anomaly_valve_stuck_open": "Клапан заклинил открытым",
+    "anomaly_valve_stuck_open_trv": "Клапан заклинил открытым: {name}",
+    "anomaly_unexpected_rapid_loss": "Подозрение на открытое окно",
+    "anomaly_sustained_parasitic_loss": "Постоянная потеря тепла"
   }
 }

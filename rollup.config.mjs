@@ -31,6 +31,16 @@ const serveOptions = {
   },
 };
 
+const shimViteImportMetaGlob = {
+  name: "shim-vite-import-meta-glob",
+  transform(code, id) {
+    if (id.endsWith("mushroom-cards/src/localize.ts")) {
+      return code.replace(/import\.meta\.glob(?:<[^>]*>)?\([\s\S]*?\);/, "{};");
+    }
+    return null;
+  },
+};
+
 const plugins = [
   ignore({
     files: IGNORED_FILES.map((file) => require.resolve(file)),
@@ -39,6 +49,7 @@ const plugins = [
     tsconfig: "tsconfig.build.json",
     declaration: false,
   }),
+  shimViteImportMetaGlob,
   nodeResolve(),
   json(),
   commonjs(),

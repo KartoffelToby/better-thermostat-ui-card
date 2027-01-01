@@ -102,4 +102,64 @@ describe("formatMiniStateDisplay", () => {
       "heat ⸱ (Summer) ⸱ 55 %",
     );
   });
+
+  it("shows BT 2.1 malfunction and operational states", () => {
+    expect(
+      formatMiniStateDisplay(
+        makeHass(),
+        makeEntity("heat", {
+          hvac_action: "heating",
+          anomalies: ["no_heat_delivery"],
+          current_temperature: 18,
+        }),
+      ),
+    ).toBe("Heating ⸱ (No heat delivery) 18 °C");
+    expect(
+      formatMiniStateDisplay(
+        makeHass(),
+        makeEntity("heat", {
+          hvac_action: "idle",
+          anomalies: ["valve_stuck_open"],
+          current_temperature: 24,
+        }),
+      ),
+    ).toBe("idle ⸱ (Valve stuck open) 24 °C");
+    expect(
+      formatMiniStateDisplay(
+        makeHass(),
+        makeEntity("heat", {
+          window_open: true,
+          airing: "finished",
+          current_temperature: 17,
+        }),
+      ),
+    ).toBe("heat ⸱ (Airing finished) 17 °C");
+    expect(
+      formatMiniStateDisplay(
+        makeHass(),
+        makeEntity("heat", {
+          heating_blocked_by: "valve_maintenance",
+          current_temperature: 20,
+        }),
+      ),
+    ).toBe("heat ⸱ (Valve maintenance) 20 °C");
+    expect(
+      formatMiniStateDisplay(
+        makeHass(),
+        makeEntity("heat", {
+          devices_released: true,
+          current_temperature: 20,
+        }),
+      ),
+    ).toBe("heat ⸱ (Devices released) 20 °C");
+    expect(
+      formatMiniStateDisplay(
+        makeHass(),
+        makeEntity("heat", {
+          anomalies: ["sustained_parasitic_loss"],
+          current_temperature: 19,
+        }),
+      ),
+    ).toBe("heat ⸱ (Sustained heat loss) 19 °C");
+  });
 });

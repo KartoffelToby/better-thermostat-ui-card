@@ -2,16 +2,15 @@ import { css, CSSResultGroup, html } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import memoizeOne from "memoize-one";
 import { LovelaceCardEditor } from "mushroom-cards/src/ha";
-import { GENERIC_LABELS } from "mushroom-cards/src/utils/form/generic-fields";
 import { MushroomBaseElement } from "mushroom-cards/src/utils/base-element";
 import { HaFormSchema } from "mushroom-cards/src/utils/form/ha-form";
-import { loadHaComponents } from "mushroom-cards/src/utils/loader";
 import { BetterThermostatUINormalCardConfig } from "./climate-card-config";
 import { CLIMATE_CARD_EDITOR_NAME, CLIMATE_ENTITY_DOMAINS } from "./const";
 import { isBtEntity } from "../shared/bt";
 import { createChainedLocalize } from "../shared/localize";
 import { controlsActivePreset } from "../shared/preset-temperature";
 import {
+  GENERIC_LABELS,
   computeColorLabel,
   computeColorsSchema,
   computeDisplaySection,
@@ -33,10 +32,9 @@ const computeSchema = memoizeOne(
       { name: "show_current_as_primary" },
       { name: "show_secondary" },
     ]),
-    computeColorsSchema(hvacModes, presetModes),
+    computeColorsSchema(hvacModes, presetModes, isBt),
     computeInteractionSection(),
     computeFeaturesSection(),
-    // Warnings rely on BT-only attributes (batteries, errors, degraded_mode)
     ...(isBt ? [computeWarningsSection(true)] : []),
   ],
 );
@@ -66,41 +64,68 @@ export class NormalClimateCardEditor
     ];
   }
 
-  connectedCallback() {
-    super.connectedCallback();
-    void loadHaComponents();
-  }
-
   public setConfig(config: BetterThermostatUINormalCardConfig): void {
     this._config = config;
   }
+
+  private get _stateObj() {
+    return this._config?.entity
+      ? this.hass?.states[this._config.entity]
+      : undefined;
+  }
+
+  private _computeLabel = (schema: HaFormSchema) => {
+    const localize = createChainedLocalize(this.hass!);
+    if (schema.name === "entity") {
+      return (
+        localize("ui.panel.lovelace.editor.card.generic.entity") || schema.name
+      );
+    }
+    if (schema.name === "colors") {
+      return localize("editor.card.climate.section_colors") || schema.name;
+    }
+    const colorLabel = computeColorLabel(
+      this.hass!,
+      this._stateObj,
+      schema.name,
+      localize,
+    );
+    if (colorLabel !== undefined) return colorLabel;
+    if (GENERIC_LABELS.includes(schema.name)) {
+      return localize(`editor.card.generic.${schema.name}`) || schema.name;
+    }
+    return localize(`editor.card.climate.${schema.name}`) || schema.name;
+  };
+
+  private _computeHelper = (schema: HaFormSchema) =>
+    schema.name === "colors"
+      ? createChainedLocalize(this.hass!)(
+          "editor.card.climate.section_colors_helper",
+        )
+      : undefined;
 
   protected render() {
     if (!this.hass) return html``;
     const localize = createChainedLocalize(this.hass);
 
-    // Non Better Thermostat entities don't provide window/humidity data via
-    // attributes — offer external sensor pickers instead and hide BT-only
-    // options. Without a resolvable entity, fall back to the full BT form.
-    const stateObj = this._config?.entity
-      ? this.hass.states[this._config.entity]
-      : undefined;
+    const stateObj = this._stateObj;
     const isBt = !stateObj || isBtEntity(stateObj);
     const schema = computeSchema(
       isBt,
       stateObj ? (stateObj.attributes.hvac_modes ?? []).join(",") : undefined,
-      // Only offer colors for the presets the TRV actually exposes.
       stateObj ? (stateObj.attributes.preset_modes ?? []).join(",") : undefined,
     );
 
     return html`
-      ${!isBt
-        ? html`
-            <ha-alert alert-type="info">
-              ${localize("editor.card.climate.not_bt_info")}
-            </ha-alert>
-          `
-        : ""}
+      ${
+        !isBt
+          ? html`
+              <ha-alert alert-type="info">
+                ${localize("editor.card.climate.not_bt_info")}
+              </ha-alert>
+            `
+          : ""
+      }
       <ha-form
         .hass=${this.hass}
         .data=${{
@@ -109,37 +134,8 @@ export class NormalClimateCardEditor
           control_active_preset: controlsActivePreset(this._config),
         }}
         .schema=${schema}
-        .computeLabel=${(schema: HaFormSchema) => {
-          if (schema.name === "entity") {
-            // Use the same localize chain to ensure the generic translation
-            return (
-              localize("ui.panel.lovelace.editor.card.generic.entity") ||
-              schema.name
-            );
-          }
-          if (schema.name === "colors") {
-            return (
-              localize("editor.card.climate.section_colors") || schema.name
-            );
-          }
-          const colorLabel = computeColorLabel(
-            this.hass!,
-            stateObj,
-            schema.name,
-            localize,
-          );
-          if (colorLabel !== undefined) return colorLabel;
-          if (GENERIC_LABELS.includes(schema.name)) {
-            return (
-              localize(`editor.card.generic.${schema.name}`) || schema.name
-            );
-          }
-          return localize(`editor.card.climate.${schema.name}`) || schema.name;
-        }}
-        .computeHelper=${(schema: HaFormSchema) =>
-          schema.name === "colors"
-            ? localize("editor.card.climate.section_colors_helper")
-            : undefined}
+        .computeLabel=${this._computeLabel}
+        .computeHelper=${this._computeHelper}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -150,11 +146,11 @@ export class NormalClimateCardEditor
     const value = {
       ...(ev.detail.value as BetterThermostatUINormalCardConfig),
     };
-    // ha-form emits colors: {} (or empty-string entries) when pickers are
-    // cleared — don't persist that noise in the YAML.
     if (value.colors) {
       const colors = Object.fromEntries(
-        Object.entries(value.colors).filter(([, v]) => v),
+        Object.entries(value.colors).filter(([, v]) =>
+          Array.isArray(v) ? v.length === 3 : Boolean(v),
+        ),
       );
       if (Object.keys(colors).length === 0) {
         delete value.colors;

@@ -14,7 +14,7 @@
         "disable_menu": "Disabilita menu",
         "disable_battery_warning": "Disabilita avviso batteria",
         "disable_buttons": "Disabilita pulsanti più/meno",
-		"disable_slider": "Disabilita cursore",
+        "disable_slider": "Disabilita cursore",
         "show_temperature_control": "Mostra controllo temperatura",
         "collapsible_controls": "Controlli comprimibili",
         "show_current_as_primary": "Mostra temperatura attuale come principale",
@@ -26,7 +26,23 @@
         "section_display": "Schermo",
         "section_interaction": "Interazione",
         "section_features": "Funzionalità",
-        "section_warnings": "Avvisi"
+        "section_warnings": "Avvisi",
+        "disable_presets": "Disabilita il pulsante dei preset",
+        "disable_all_buttons": "Disabilita tutti i pulsanti",
+        "debug_battery": "Debug: Mostra avviso batteria",
+        "debug_connection": "Debug: Mostra avviso perdita connessione",
+        "debug_degraded": "Debug: Mostra avviso modalità degradata",
+        "section_colors": "Colori",
+        "section_colors_helper": "Sostituisci i colori usati per le modalità HVAC e i preset. Scegli un colore del tema o svuota un selettore per ripristinare il valore predefinito.",
+        "section_sensors": "Sensori esterni",
+        "window_sensor": "Sensore finestra",
+        "humidity_sensor": "Sensore di umidità",
+        "not_bt_info": "L'entità selezionata non è un'entità Better Thermostat. La card funziona comunque, ma per mostrare gli stati di finestra aperta e umidità devi selezionare i sensori corrispondenti nella sezione 'Sensori esterni'.",
+        "control_active_preset": "Regola la temperatura del preset attivo",
+        "disable_anomaly_warning": "Disattiva gli avvisi di malfunzionamento",
+        "debug_anomaly": "Debug: Mostra avviso di malfunzionamento",
+        "color_idle": "Inattivo",
+        "color_anomaly": "Malfunzionamento"
       }
     }
   },
@@ -38,6 +54,19 @@
     "heating": "Riscaldamento",
     "cooling_off": "Raffreddamento spento",
     "heating_off": "Riscaldamento spento",
-    "window_closed": "Finestra chiusa"
+    "window_closed": "Finestra chiusa",
+    "door_open": "Porta aperta",
+    "degraded_mode": "Modalità degradata",
+    "connection_lost": "Connessione persa: {name}",
+    "low_battery": "Batteria scarica: {name}",
+    "airing_finished": "Aerazione terminata",
+    "valve_maintenance": "Manutenzione valvola",
+    "devices_released": "Dispositivi rilasciati",
+    "anomaly_no_heat_delivery": "Nessun riscaldamento erogato",
+    "anomaly_no_heat_delivery_trv": "Nessun riscaldamento erogato: {name}",
+    "anomaly_valve_stuck_open": "Valvola bloccata aperta",
+    "anomaly_valve_stuck_open_trv": "Valvola bloccata aperta: {name}",
+    "anomaly_unexpected_rapid_loss": "Sospetta finestra aperta",
+    "anomaly_sustained_parasitic_loss": "Perdita di calore prolungata"
   }
 }

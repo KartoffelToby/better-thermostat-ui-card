@@ -15,7 +15,7 @@
         "disable_menu": "禁用菜单",
         "disable_battery_warning": "禁用电池警告",
         "disable_buttons": "禁用加/减按钮",
-		"disable_slider": "禁用滑块",
+        "disable_slider": "禁用滑块",
         "disable_all_buttons": "禁用所有按钮",
         "show_temperature_control": "显示温度控制",
         "collapsible_controls": "可折叠控制",
@@ -37,7 +37,12 @@
         "section_sensors": "外部传感器",
         "window_sensor": "窗户传感器",
         "humidity_sensor": "湿度传感器",
-        "not_bt_info": "所选实体并非Better Thermostat 实体。该卡片仍可使用，但要显示窗户开启状态和湿度状态，您需要在“外部传感器”部分选择相应的传感器。"
+        "not_bt_info": "所选实体并非Better Thermostat 实体。该卡片仍可使用，但要显示窗户开启状态和湿度状态，您需要在“外部传感器”部分选择相应的传感器。",
+        "control_active_preset": "调节当前预设的温度",
+        "disable_anomaly_warning": "关闭故障警告",
+        "debug_anomaly": "调试：显示故障警告",
+        "color_idle": "空闲",
+        "color_anomaly": "故障"
       }
     }
   },
@@ -52,6 +57,16 @@
     "degraded_mode": "降级模式",
     "connection_lost": "连接丢失：{name}",
     "low_battery": "电量低：{name}",
-    "window_closed": "窗户关闭"
+    "window_closed": "窗户关闭",
+    "door_open": "门已打开",
+    "airing_finished": "通风完成",
+    "valve_maintenance": "阀门维护",
+    "devices_released": "设备已释放",
+    "anomaly_no_heat_delivery": "无制热效果",
+    "anomaly_no_heat_delivery_trv": "无制热效果：{name}",
+    "anomaly_valve_stuck_open": "阀门卡在开启状态",
+    "anomaly_valve_stuck_open_trv": "阀门卡在开启状态：{name}",
+    "anomaly_unexpected_rapid_loss": "疑似开窗",
+    "anomaly_sustained_parasitic_loss": "持续热损失"
   }
 }

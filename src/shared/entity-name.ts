@@ -1,4 +1,4 @@
-import { HomeAssistant } from "mushroom-cards/src/ha";
+import { EntityNameItem, HomeAssistant } from "mushroom-cards/src/ha";
 import { HassEntity } from "home-assistant-js-websocket";
 
 /**
@@ -32,13 +32,17 @@ const supportsEntityNames = (hass: HomeAssistant | undefined): boolean => {
 export const computeEntityName = (
   hass: HomeAssistant | undefined,
   stateObj: HassEntity | undefined,
-  name: string | undefined,
+  name: string | EntityNameItem | EntityNameItem[] | undefined,
 ): string => {
-  if (name) return name;
+  if (typeof name === "string" && name.length > 0) return name;
   if (!stateObj) return "";
   if (hass && supportsEntityNames(hass)) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return (hass as any).formatEntityName(stateObj) || "";
+    const formatter = (hass as any).formatEntityName;
+    return (
+      (name !== undefined ? formatter(stateObj, name) : formatter(stateObj)) ||
+      ""
+    );
   }
   return stateObj.attributes?.friendly_name || "";
 };

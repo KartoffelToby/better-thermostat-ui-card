@@ -1,21 +1,20 @@
 import { HomeAssistant } from "mushroom-cards/src/ha";
 import { BtClimateEntity } from "../shared/climate";
+import { ExternalSensorsConfig, formatHumidity } from "../shared/bt";
 import {
-  ExternalSensorsConfig,
-  formatHumidity,
-  isDoorOpen,
-  isWindowOpen,
-} from "../shared/bt";
+  BtOperationalStatus,
+  resolveBtOperationalStatus,
+} from "../shared/bt-status";
 import { localize } from "../shared/localize";
 
 export function formatMiniStateDisplay(
   hass: HomeAssistant,
   stateObj: BtClimateEntity,
   config?: ExternalSensorsConfig,
+  precomputedStatus?: BtOperationalStatus,
 ): string {
-  const windowOpen = isWindowOpen(hass, stateObj, config);
-  const doorOpen = isDoorOpen(stateObj);
-  const summer = stateObj.attributes.call_for_heat === false;
+  const opStatus =
+    precomputedStatus ?? resolveBtOperationalStatus(hass, stateObj, config);
 
   let stateDisplay = hass.formatEntityState(stateObj);
   if (
@@ -25,13 +24,19 @@ export function formatMiniStateDisplay(
     stateDisplay = hass.formatEntityAttributeValue(stateObj, "hvac_action");
   }
 
-  const statusLabel = windowOpen
-    ? `(${localize({ hass, string: "extra_states.window_open" })})`
-    : doorOpen
-      ? `(${localize({ hass, string: "extra_states.door_open" })})`
-      : summer
-        ? `(${localize({ hass, string: "extra_states.summer" }) || "Summer"})`
-        : "";
+  let statusText = opStatus.statusLabel;
+  if (!statusText && opStatus.kind === "normal") {
+    const parasitic = opStatus.alerts.find(
+      (a) => a.anomalyCode === "sustained_parasitic_loss",
+    );
+    if (parasitic) {
+      statusText = localize({
+        hass,
+        string: "extra_states.anomaly_sustained_parasitic_loss",
+      });
+    }
+  }
+  const statusLabel = statusText ? `(${statusText})` : "";
 
   let temperature = "";
   if (stateObj.attributes.current_temperature != null) {

@@ -30,7 +30,8 @@ import * as kr from "../localize/languages/kr.json";
 import * as lt from "../localize/languages/lt.json";
 import * as ptBR from "../localize/languages/pt-BR.json";
 import { HomeAssistant } from "mushroom-cards/src/ha";
-import setupMushroomLocalize from "mushroom-cards/src/localize";
+import * as mushroomEn from "mushroom-cards/src/translations/en.json";
+import * as mushroomDe from "mushroom-cards/src/translations/de.json";
 
 const languages: Record<string, unknown> = {
   en,
@@ -66,29 +67,84 @@ const languages: Record<string, unknown> = {
   "pt-BR": ptBR,
 };
 
+const mushroomLanguages: Record<string, unknown> = {
+  en: mushroomEn,
+  de: mushroomDe,
+};
+
 const DEFAULT_LANG = "en";
 
-// Fallback chain: exact locale ("pt-BR"), primary subtag ("pt"), English.
+const LANGUAGE_ALIASES: Record<string, string> = {
+  "zh-Hans": "cn",
+  ko: "kr",
+  nb: "no",
+  nn: "no",
+};
+
+const translationCache = new Map<string, Map<string, string | undefined>>();
+
 function getLangs(hass?: HomeAssistant): string[] {
   const raw = hass?.locale?.language ?? DEFAULT_LANG;
   const langs = [raw];
   const primary = raw.split(/[-_]/)[0];
   if (primary && primary !== raw) langs.push(primary);
+  for (const lang of [...langs]) {
+    const alias = LANGUAGE_ALIASES[lang];
+    if (alias && !langs.includes(alias)) langs.push(alias);
+  }
   if (!langs.includes(DEFAULT_LANG)) langs.push(DEFAULT_LANG);
   return langs;
 }
 
-function getTranslatedString(key: string, lang: string): string | undefined {
-  try {
-    return key
-      .split(".")
-      .reduce(
-        (o, i) => (o as Record<string, unknown>)[i],
-        languages[lang],
-      ) as string;
-  } catch (_e) {
-    return undefined;
+function resolvePath(source: unknown, key: string): string | undefined {
+  let current: unknown = source;
+  for (const segment of key.split(".")) {
+    if (current == null || typeof current !== "object") return undefined;
+    current = (current as Record<string, unknown>)[segment];
   }
+  return typeof current === "string" ? current : undefined;
+}
+
+function getTranslatedString(key: string, lang: string): string | undefined {
+  let langCache = translationCache.get(lang);
+  if (!langCache) {
+    langCache = new Map();
+    translationCache.set(lang, langCache);
+  }
+  if (langCache.has(key)) {
+    return langCache.get(key);
+  }
+  const value = resolvePath(languages[lang], key);
+  langCache.set(key, value);
+  return value;
+}
+
+function lookupMushroom(
+  hass: HomeAssistant | undefined,
+  key: string,
+): string | undefined {
+  const candidateKeys = key.startsWith("editor.card.generic.")
+    ? [
+        key,
+        `editor.card.generic.data.${key.slice("editor.card.generic.".length)}`,
+      ]
+    : [key];
+  for (const lang of getLangs(hass)) {
+    const source = mushroomLanguages[lang];
+    if (!source) continue;
+    for (const candidate of candidateKeys) {
+      const found = resolvePath(source, candidate);
+      if (found !== undefined) return found;
+    }
+  }
+  return undefined;
+}
+
+export function localizeMushroomSelectorValue(
+  hass: HomeAssistant | undefined,
+  key: string,
+): string {
+  return lookupMushroom(hass, `editor.card.generic.selector.${key}`) ?? "";
 }
 
 function lookup(
@@ -128,20 +184,16 @@ export default function setupCustomlocalize(hass?: HomeAssistant) {
 
 type Localizer = (key: string) => string;
 
-// Both localizers below only depend on hass.locale.language, so they are
-// cached per language; hass.localize is taken fresh from the hass passed in.
 let chainedCache:
-  | { language: string; custom: Localizer; mushroom: Localizer }
-  | undefined;
+  { language: string; custom: Localizer; mushroom: Localizer } | undefined;
 
-// Chained lookup: card translations, then mushroom's, then HA backend.
 export function createChainedLocalize(hass: HomeAssistant): Localizer {
   const language = hass.locale?.language ?? DEFAULT_LANG;
   if (!chainedCache || chainedCache.language !== language) {
     chainedCache = {
       language,
       custom: setupCustomlocalize(hass),
-      mushroom: setupMushroomLocalize(hass),
+      mushroom: (key: string) => lookupMushroom(hass, key) ?? key,
     };
   }
   const { custom, mushroom } = chainedCache;

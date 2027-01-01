@@ -14,7 +14,7 @@
         "disable_menu": "Menu uitschakelen",
         "disable_battery_warning": "Batterijwaarschuwing uitschakelen",
         "disable_buttons": "Plus/min-knoppen uitschakelen",
-		"disable_slider": "Schuifregelaar uitschakelen",
+        "disable_slider": "Schuifregelaar uitschakelen",
         "show_temperature_control": "Temperatuurregeling tonen",
         "collapsible_controls": "Inklapbare bedieningselementen",
         "show_current_as_primary": "Toon huidige temperatuur als primair",
@@ -26,7 +26,23 @@
         "section_display": "Weergave",
         "section_interaction": "Interactie",
         "section_features": "Functies",
-        "section_warnings": "Waarschuwingen"
+        "section_warnings": "Waarschuwingen",
+        "disable_presets": "Voorinstellingenknop uitschakelen",
+        "disable_all_buttons": "Alle knoppen uitschakelen",
+        "debug_battery": "Debug: Batterijwaarschuwing tonen",
+        "debug_connection": "Debug: Waarschuwing verbinding verbroken tonen",
+        "debug_degraded": "Debug: Waarschuwing verminderde modus tonen",
+        "section_colors": "Kleuren",
+        "section_colors_helper": "Overschrijf de kleuren voor HVAC-modi en voorinstellingen. Kies een themakleur of maak een kiezer leeg om de standaardkleur te herstellen.",
+        "section_sensors": "Externe sensoren",
+        "window_sensor": "Venstersensor",
+        "humidity_sensor": "Vochtigheidssensor",
+        "not_bt_info": "De geselecteerde entiteit is geen Better Thermostat-entiteit. De kaart werkt er nog steeds mee, maar om de status van open venster en vochtigheid te tonen moet je de bijbehorende sensoren selecteren in de sectie 'Externe sensoren'.",
+        "control_active_preset": "Temperatuur van de actieve voorinstelling aanpassen",
+        "disable_anomaly_warning": "Storingswaarschuwingen uitschakelen",
+        "debug_anomaly": "Debug: Storingswaarschuwing tonen",
+        "color_idle": "Inactief",
+        "color_anomaly": "Storing"
       }
     }
   },
@@ -38,6 +54,19 @@
     "heating": "Verwarming",
     "cooling_off": "Koeling uit",
     "heating_off": "Verwarming uit",
-    "window_closed": "Venster gesloten"
+    "window_closed": "Venster gesloten",
+    "door_open": "Deur open",
+    "degraded_mode": "Verminderde modus",
+    "connection_lost": "Verbinding verbroken: {name}",
+    "low_battery": "Batterij bijna leeg: {name}",
+    "airing_finished": "Luchten voltooid",
+    "valve_maintenance": "Ventielonderhoud",
+    "devices_released": "Apparaten vrijgegeven",
+    "anomaly_no_heat_delivery": "Geen warmtelevering",
+    "anomaly_no_heat_delivery_trv": "Geen warmtelevering: {name}",
+    "anomaly_valve_stuck_open": "Ventiel blijft open staan",
+    "anomaly_valve_stuck_open_trv": "Ventiel blijft open staan: {name}",
+    "anomaly_unexpected_rapid_loss": "Vermoedelijk open raam",
+    "anomaly_sustained_parasitic_loss": "Aanhoudend warmteverlies"
   }
 }

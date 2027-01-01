@@ -61,8 +61,7 @@ export class HuiClimateHvacModesCardFeature
       return undefined;
     }
     return this.hass.states[this.context.entity_id] as
-      | BtClimateEntity
-      | undefined;
+      BtClimateEntity | undefined;
   }
 
   protected willUpdate(changedProps: PropertyValues): void {
@@ -73,8 +72,7 @@ export class HuiClimateHvacModesCardFeature
       const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
       const oldStateObj = this.context?.entity_id
         ? (oldHass?.states[this.context.entity_id] as
-            | BtClimateEntity
-            | undefined)
+            BtClimateEntity | undefined)
         : undefined;
       if (oldStateObj !== this._stateObj) {
         this._currentHvacMode = this._stateObj.state;
