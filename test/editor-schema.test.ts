@@ -1,7 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import {
+  GENERIC_LABELS,
   computeColorLabel,
   computeColorsSchema,
+  computeEditorLabel,
 } from "../src/shared/editor-schema";
 
 const pickerNames = (schema: any): string[] =>
@@ -103,5 +105,47 @@ describe("computeColorLabel", () => {
     expect(computeColorLabel(hass, {}, "humidity", t)).toBe(
       "t:common.current_humidity",
     );
+  });
+});
+
+describe("GENERIC_LABELS and computeEditorLabel", () => {
+  it("excludes core HA fields that Mushroom does not define", () => {
+    for (const field of [
+      "entity",
+      "name",
+      "icon",
+      "tap_action",
+      "hold_action",
+      "double_tap_action",
+    ]) {
+      expect(GENERIC_LABELS).not.toContain(field);
+    }
+  });
+
+  it("routes core HA fields to HA generic namespace and resolves Mushroom/card labels", () => {
+    const hass = {
+      locale: { language: "fr" },
+      localize: (key: string) =>
+        key.startsWith("ui.panel.lovelace.editor.card.generic.")
+          ? `ha:${key.slice("ui.panel.lovelace.editor.card.generic.".length)}`
+          : "",
+    } as any;
+
+    for (const field of [
+      "entity",
+      "name",
+      "icon",
+      "tap_action",
+      "hold_action",
+      "double_tap_action",
+    ]) {
+      expect(computeEditorLabel(hass, undefined, field)).toBe(`ha:${field}`);
+    }
+    expect(computeEditorLabel(hass, undefined, "layout")).toBe("Disposition");
+    expect(computeEditorLabel(hass, undefined, "colors")).toBe("Couleurs");
+    expect(
+      computeEditorLabel(hass, undefined, "show_temperature_control"),
+    ).toBe("Afficher le contrôle de température");
+    expect(computeEditorLabel(hass, undefined, "")).toBe("");
   });
 });

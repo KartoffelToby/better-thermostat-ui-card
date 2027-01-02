@@ -3,6 +3,8 @@ import {
   getPresetTemperature,
   presetTemperatureFormatOptions,
   setPresetTemperature,
+  snapPresetTemperature,
+  stepPresetTemperature,
 } from "../shared/preset-temperature";
 import { CSSResultGroup, html, nothing, PropertyValues } from "lit";
 import { ResizeController } from "@lit-labs/observers/resize-controller.js";
@@ -284,20 +286,41 @@ export class BetterThermostatUINormalCard
 
   protected willUpdate(changed: PropertyValues) {
     if (changed.has("hass") || changed.has("_config")) {
+      const stateObj = this._config?.entity
+        ? (this.hass.states[this._config.entity] as BtClimateEntity | undefined)
+        : undefined;
       const preset = this._activePresetTarget;
+      const targetMode = preset
+        ? this._presetTemperature != null
+          ? "preset"
+          : "readonly"
+        : !stateObj
+          ? "readonly"
+          : supportsFeature(
+                stateObj,
+                ClimateEntityFeature.TARGET_TEMPERATURE_RANGE,
+              ) &&
+              stateObj.attributes.target_temp_low != null &&
+              stateObj.attributes.target_temp_high != null
+            ? "range"
+            : supportsFeature(
+                  stateObj,
+                  ClimateEntityFeature.TARGET_TEMPERATURE,
+                ) && stateObj.attributes.temperature != null
+              ? "value"
+              : "readonly";
       const key = JSON.stringify([
         this._config?.entity,
         preset?.mode,
         preset?.entityId,
+        targetMode,
       ]);
       if (key !== this._targetKey) {
         this._targetKey = key;
         this._resetTargetInteraction();
       }
       if (this._config?.entity) {
-        this._stateObj = this.hass.states[
-          this._config.entity
-        ] as BtClimateEntity;
+        this._stateObj = stateObj;
         if (this._stateObj) {
           if (
             !this._featureContext ||
@@ -362,6 +385,10 @@ export class BetterThermostatUINormalCard
   }
 
   private _snap(value: number): number {
+    const preset = this._presetTemperature;
+    if (preset) {
+      return snapPresetTemperature(preset, value);
+    }
     const min = this._min;
     const max = this._max;
     const step = this._step;
@@ -446,8 +473,13 @@ export class BetterThermostatUINormalCard
     const step = btn.step;
     const defaultValue = target === "high" ? this._max : this._min;
     let temp = this._targetTemperature[target] ?? defaultValue;
-    temp += step;
-    temp = this._snap(temp);
+    const preset = target === "value" ? this._presetTemperature : undefined;
+    if (preset) {
+      temp = stepPresetTemperature(preset, temp, step >= 0 ? 1 : -1);
+    } else {
+      temp += step;
+      temp = this._snap(temp);
+    }
     if (target === "high" && this._targetTemperature.low != null)
       temp = Math.max(temp, this._snap(this._targetTemperature.low));
     if (target === "low" && this._targetTemperature.high != null)

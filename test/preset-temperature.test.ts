@@ -4,6 +4,7 @@ import {
   getActivePresetTarget,
   presetTemperatureFormatOptions,
   snapPresetTemperature,
+  stepPresetTemperature,
 } from "../src/shared/preset-temperature";
 
 const climateId = "climate.living_room";
@@ -119,12 +120,56 @@ describe("preset temperature steps", () => {
       expect(value).toBe(expected);
     }
   });
+
+  it("steps to the adjacent grid value from an unaligned max and handles edge ranges", () => {
+    const unaligned = { min: 44.6, max: 86, step: 1 };
+    expect(stepPresetTemperature(unaligned, 85.6, 1)).toBe(86);
+    expect(stepPresetTemperature(unaligned, 86, -1)).toBe(85.6);
+    expect(stepPresetTemperature(unaligned, 85.6, -1)).toBe(84.6);
+    expect(stepPresetTemperature(unaligned, 44.6, -1)).toBe(44.6);
+    expect(stepPresetTemperature(unaligned, 86, 1)).toBe(86);
+
+    const aligned = { min: 44.6, max: 86.6, step: 1 };
+    expect(stepPresetTemperature(aligned, 86.6, -1)).toBe(85.6);
+
+    const narrow = { min: 44.6, max: 45, step: 1 };
+    expect(stepPresetTemperature(narrow, 44.6, 1)).toBe(45);
+    expect(stepPresetTemperature(narrow, 45, -1)).toBe(44.6);
+
+    expect(stepPresetTemperature(unaligned, 85.2, 1)).toBe(85.6);
+    expect(stepPresetTemperature(unaligned, 85.2, -1)).toBe(84.6);
+
+    const quarter = { min: 5, max: 30, step: 0.25 };
+    for (const [direction, expected] of [
+      [1, 21],
+      [-1, 19],
+    ] as const) {
+      let value = 20;
+      for (let count = 0; count < 4; count++) {
+        value = stepPresetTemperature(quarter, value, direction);
+      }
+      expect(value).toBe(expected);
+    }
+
+    const tenth = { min: 5, max: 30, step: 0.1 };
+    let val = 20;
+    for (let count = 0; count < 3; count++) {
+      val = stepPresetTemperature(tenth, val, 1);
+    }
+    expect(val).toBe(20.3);
+    for (let count = 0; count < 3; count++) {
+      val = stepPresetTemperature(tenth, val, -1);
+    }
+    expect(val).toBe(20);
+  });
 });
 
 it("displays a fractional preset value even with a whole degree step", () => {
   const value = 44.6;
   expect(
-    new Intl.NumberFormat("en-US", presetTemperatureFormatOptions(value, 1))
-      .format(value),
+    new Intl.NumberFormat(
+      "en-US",
+      presetTemperatureFormatOptions(value, 1),
+    ).format(value),
   ).toBe("44.6");
 });

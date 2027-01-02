@@ -94,6 +94,25 @@ describe("Home Assistant language code aliases", () => {
       setupCustomlocalize(hassFor("nb"))("editor.card.climate.section_display"),
     ).toBe("Visning");
   });
+
+  it("maps HA codes to Mushroom translation files for editor labels and selectors", () => {
+    const cases: Record<string, { layout: string; vertical: string }> = {
+      ko: { layout: "레이아웃", vertical: "수직 레이아웃" },
+      pt: { layout: "Layout", vertical: "Layout vertical" },
+      no: { layout: "Oppsett", vertical: "Vertikalt oppsett" },
+      nn: { layout: "Oppsett", vertical: "Vertikalt oppsett" },
+      "zh-Hans": { layout: "布局", vertical: "垂直布局" },
+    };
+    for (const [lang, expected] of Object.entries(cases)) {
+      const hass = hassFor(lang);
+      expect(createChainedLocalize(hass)("editor.card.generic.layout")).toBe(
+        expected.layout,
+      );
+      expect(
+        localizeMushroomSelectorValue(hass, "layout.options.vertical"),
+      ).toBe(expected.vertical);
+    }
+  });
 });
 
 describe("translation files", () => {

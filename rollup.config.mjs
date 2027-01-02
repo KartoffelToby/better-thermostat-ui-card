@@ -35,7 +35,8 @@ const serveOptions = {
 const shimViteImportMetaGlob = {
   name: "shim-vite-import-meta-glob",
   transform(code, id) {
-    if (!id.endsWith("/mushroom-cards/src/localize.ts")) return null;
+    if (!id.replace(/\\/g, "/").endsWith("/mushroom-cards/src/localize.ts"))
+      return null;
 
     const glob = /import\.meta\.glob(?:<[^>]*>)?\([\s\S]*?\);/;
     if (!glob.test(code)) {

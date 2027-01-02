@@ -39,10 +39,7 @@ export const computeEntityName = (
   if (hass && supportsEntityNames(hass)) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const formatter = (hass as any).formatEntityName;
-    return (
-      (name ? formatter(stateObj, name) : formatter(stateObj)) ||
-      ""
-    );
+    return (name ? formatter(stateObj, name) : formatter(stateObj)) || "";
   }
   return stateObj.attributes?.friendly_name || "";
 };

@@ -10,10 +10,9 @@ import { isBtEntity } from "../shared/bt";
 import { createChainedLocalize } from "../shared/localize";
 import { controlsActivePreset } from "../shared/preset-temperature";
 import {
-  GENERIC_LABELS,
-  computeColorLabel,
   computeColorsSchema,
   computeDisplaySection,
+  computeEditorLabel,
   computeFeaturesSection,
   computeInteractionSection,
   computeSensorsSection,
@@ -74,28 +73,8 @@ export class NormalClimateCardEditor
       : undefined;
   }
 
-  private _computeLabel = (schema: HaFormSchema) => {
-    const localize = createChainedLocalize(this.hass!);
-    if (schema.name === "entity") {
-      return (
-        localize("ui.panel.lovelace.editor.card.generic.entity") || schema.name
-      );
-    }
-    if (schema.name === "colors") {
-      return localize("editor.card.climate.section_colors") || schema.name;
-    }
-    const colorLabel = computeColorLabel(
-      this.hass!,
-      this._stateObj,
-      schema.name,
-      localize,
-    );
-    if (colorLabel !== undefined) return colorLabel;
-    if (GENERIC_LABELS.includes(schema.name)) {
-      return localize(`editor.card.generic.${schema.name}`) || schema.name;
-    }
-    return localize(`editor.card.climate.${schema.name}`) || schema.name;
-  };
+  private _computeLabel = (schema: HaFormSchema) =>
+    computeEditorLabel(this.hass!, this._stateObj, schema.name);
 
   private _computeHelper = (schema: HaFormSchema) =>
     schema.name === "colors"

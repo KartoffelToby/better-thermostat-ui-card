@@ -15,11 +15,9 @@ import {
 } from "../shared/localize";
 import { controlsActivePreset } from "../shared/preset-temperature";
 import {
-  CLIMATE_LABELS,
-  GENERIC_LABELS,
-  computeColorLabel,
   computeColorsSchema,
   computeDisplaySection,
+  computeEditorLabel,
   computeFeaturesSection,
   computeInteractionSection,
   computeSensorsSection,
@@ -89,29 +87,8 @@ export class ClimateCardEditor
       : undefined;
   }
 
-  private _computeLabel = (schema: HaFormSchema) => {
-    const localize = createChainedLocalize(this.hass!);
-    if (schema.name === "colors") {
-      return localize("editor.card.climate.section_colors");
-    }
-    const colorLabel = computeColorLabel(
-      this.hass!,
-      this._stateObj,
-      schema.name,
-      localize,
-    );
-    if (colorLabel !== undefined) return colorLabel;
-    if (GENERIC_LABELS.includes(schema.name)) {
-      const label = localize(`editor.card.generic.${schema.name}`);
-      if (label) return label;
-    }
-    if (CLIMATE_LABELS.includes(schema.name)) {
-      return localize(`editor.card.climate.${schema.name}`);
-    }
-    return this.hass!.localize(
-      `ui.panel.lovelace.editor.card.generic.${schema.name}`,
-    );
-  };
+  private _computeLabel = (schema: HaFormSchema) =>
+    computeEditorLabel(this.hass!, this._stateObj, schema.name);
 
   private _computeHelper = (schema: HaFormSchema) =>
     schema.name === "colors"

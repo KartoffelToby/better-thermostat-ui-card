@@ -105,6 +105,26 @@ export function snapPresetTemperature(
   return Math.min(max, Math.max(min, Number(snapped.toPrecision(15))));
 }
 
+export function stepPresetTemperature(
+  { min, max, step }: { min: number; max: number; step: number },
+  current: number,
+  direction: 1 | -1,
+): number {
+  const eps = 1e-9;
+  if (direction > 0) {
+    if (current >= max) return max;
+    if (current < min) return min;
+    const nextIndex = Math.floor((current - min) / step + eps) + 1;
+    const next = min + nextIndex * step;
+    return next >= max ? max : Number(next.toPrecision(15));
+  }
+  if (current <= min) return min;
+  if (current > max) return max;
+  const prevIndex = Math.ceil((current - min) / step - eps) - 1;
+  const prev = min + prevIndex * step;
+  return prev <= min ? min : Number(prev.toPrecision(15));
+}
+
 export function setPresetTemperature(
   hass: HomeAssistant,
   entityId: string,

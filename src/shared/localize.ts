@@ -68,11 +68,15 @@ const languages: Record<string, unknown> = {
 
 const DEFAULT_LANG = "en";
 
-const LANGUAGE_ALIASES: Record<string, string> = {
-  "zh-Hans": "cn",
-  ko: "kr",
-  nb: "no",
-  nn: "no",
+const LANGUAGE_ALIASES: Record<string, readonly string[]> = {
+  "zh-Hans": ["cn"],
+  cn: ["zh-Hans"],
+  ko: ["kr", "ko-KR"],
+  kr: ["ko-KR"],
+  nb: ["no"],
+  no: ["nb"],
+  nn: ["no", "nb"],
+  pt: ["pt-PT"],
 };
 
 const translationCache = new Map<string, Map<string, string | undefined>>();
@@ -83,8 +87,9 @@ function getLangs(hass?: HomeAssistant): string[] {
   const primary = raw.split(/[-_]/)[0];
   if (primary && primary !== raw) langs.push(primary);
   for (const lang of [...langs]) {
-    const alias = LANGUAGE_ALIASES[lang];
-    if (alias && !langs.includes(alias)) langs.push(alias);
+    for (const alias of LANGUAGE_ALIASES[lang] ?? []) {
+      if (!langs.includes(alias)) langs.push(alias);
+    }
   }
   if (!langs.includes(DEFAULT_LANG)) langs.push(DEFAULT_LANG);
   return langs;

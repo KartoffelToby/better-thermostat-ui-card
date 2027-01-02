@@ -15,26 +15,22 @@ import {
   CLIMATE_HVAC_COLOR_KEYS,
   CLIMATE_PRESET_COLOR_KEYS,
 } from "./climate-colors";
+import { createChainedLocalize } from "./localize";
 
 // The `as any` casts on the section builders below are deliberate: mushroom's
 // HaFormSchema type doesn't model HA's expandable sections (type/flatten/
 // expanded/iconPath), which ha-form itself supports.
 
-// Labels resolved through the card's own translations
-// (editor.card.climate.*) instead of HA's generic editor strings.
+// Labels resolved through Mushroom's generic editor translations
+// (editor.card.generic.*). Core HA fields (entity, name, icon, actions)
+// fall through to ui.panel.lovelace.editor.card.generic.*.
 export const GENERIC_LABELS: readonly string[] = [
-  "entity",
-  "name",
-  "icon",
   "layout",
   "fill_container",
   "primary_info",
   "secondary_info",
   "icon_type",
   "icon_color",
-  "tap_action",
-  "hold_action",
-  "double_tap_action",
 ];
 
 export const CLIMATE_LABELS: string[] = [
@@ -200,6 +196,29 @@ export const computeColorLabel = (
     localize(`editor.card.climate.${key}`) ||
     key
   );
+};
+
+export const computeEditorLabel = (
+  hass: HomeAssistant,
+  stateObj: any | undefined,
+  name: string,
+): string => {
+  if (!name) return "";
+  const localize = createChainedLocalize(hass);
+  if (name === "colors") {
+    return localize("editor.card.climate.section_colors") || name;
+  }
+  const colorLabel = computeColorLabel(hass, stateObj, name, localize);
+  if (colorLabel !== undefined) return colorLabel;
+  if (GENERIC_LABELS.includes(name)) {
+    const label = localize(`editor.card.generic.${name}`);
+    if (label) return label;
+  }
+  if (CLIMATE_LABELS.includes(name)) {
+    const label = localize(`editor.card.climate.${name}`);
+    if (label) return label;
+  }
+  return hass.localize(`ui.panel.lovelace.editor.card.generic.${name}`) || name;
 };
 
 export const computeInteractionSection = (

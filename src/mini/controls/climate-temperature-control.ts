@@ -3,7 +3,7 @@ import {
   getPresetTemperature,
   presetTemperatureFormatOptions,
   setPresetTemperature,
-  snapPresetTemperature,
+  stepPresetTemperature,
 } from "../../shared/preset-temperature";
 import {
   css,
@@ -114,9 +114,10 @@ export class ClimateTemperatureControl extends LitElement {
     const direction =
       (event.currentTarget as HTMLButtonElement).value === "+" ? 1 : -1;
     const edit = {
-      value: snapPresetTemperature(
+      value: stepPresetTemperature(
         preset,
-        (this._presetEdit?.value ?? preset.value) + direction * preset.step,
+        this._presetEdit?.value ?? preset.value,
+        direction,
       ),
       sent: false,
     };

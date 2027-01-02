@@ -64,8 +64,8 @@
     "devices_released": "Dispositivos liberados",
     "anomaly_no_heat_delivery": "Sen entrega de calor",
     "anomaly_no_heat_delivery_trv": "Sen entrega de calor: {name}",
-    "anomaly_valve_stuck_open": "Válvula atasco aberta",
-    "anomaly_valve_stuck_open_trv": "Válvula atasco aberta: {name}",
+    "anomaly_valve_stuck_open": "Válvula atascada aberta",
+    "anomaly_valve_stuck_open_trv": "Válvula atascada aberta: {name}",
     "anomaly_unexpected_rapid_loss": "Posible ventá aberta",
     "anomaly_sustained_parasitic_loss": "Perda de calor sostida"
   }
