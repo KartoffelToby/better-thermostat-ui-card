@@ -14,7 +14,7 @@
         "disable_menu": "Απενεργοποίηση μενού",
         "disable_battery_warning": "Απενεργοποίηση προειδοποίησης μπαταρίας",
         "disable_buttons": "Απενεργοποίηση κουμπιών Plus/Minus",
-		"disable_slider": "Απενεργοποίηση ρυθμιστικού",
+        "disable_slider": "Απενεργοποίηση ρυθμιστικού",
         "show_temperature_control": "Εμφάνιση ελέγχου θερμοκρασίας",
         "collapsible_controls": "Πτυσσόμενα στοιχεία ελέγχου",
         "show_current_as_primary": "Εμφάνιση τρέχουσας θερμοκρασίας ως κύρια",
@@ -26,7 +26,23 @@
         "section_display": "Εμφάνιση",
         "section_interaction": "Αλληλεπίδραση",
         "section_features": "Χαρακτηριστικά",
-        "section_warnings": "Προειδοποιήσεις"
+        "section_warnings": "Προειδοποιήσεις",
+        "disable_presets": "Απενεργοποίηση κουμπιού προεπιλογών",
+        "disable_all_buttons": "Απενεργοποίηση όλων των κουμπιών",
+        "debug_battery": "Debug: Εμφάνιση προειδοποίησης μπαταρίας",
+        "debug_connection": "Debug: Εμφάνιση προειδοποίησης απώλειας σύνδεσης",
+        "debug_degraded": "Debug: Εμφάνιση προειδοποίησης υποβαθμισμένης λειτουργίας",
+        "section_colors": "Χρώματα",
+        "section_colors_helper": "Αντικαταστήστε τα χρώματα που χρησιμοποιούνται για τις λειτουργίες HVAC και τις προεπιλογές. Επιλέξτε ένα χρώμα του θέματος ή καθαρίστε την επιλογή για επαναφορά της προεπιλογής.",
+        "section_sensors": "Εξωτερικοί αισθητήρες",
+        "window_sensor": "Αισθητήρας παραθύρου",
+        "humidity_sensor": "Αισθητήρας υγρασίας",
+        "not_bt_info": "Η επιλεγμένη οντότητα δεν είναι οντότητα Better Thermostat. Η κάρτα λειτουργεί κανονικά, αλλά για να εμφανίζονται οι καταστάσεις ανοιχτού παραθύρου και υγρασίας πρέπει να επιλέξετε τους αντίστοιχους αισθητήρες στην ενότητα «Εξωτερικοί αισθητήρες».",
+        "control_active_preset": "Ρύθμιση θερμοκρασίας ενεργής προεπιλογής",
+        "disable_anomaly_warning": "Απενεργοποίηση προειδοποιήσεων δυσλειτουργίας",
+        "debug_anomaly": "Debug: Εμφάνιση προειδοποίησης δυσλειτουργίας",
+        "color_idle": "Αδράνεια",
+        "color_anomaly": "Δυσλειτουργία"
       }
     }
   },
@@ -38,6 +54,19 @@
     "heating": "Θέρμανση",
     "cooling_off": "Ψύξη απενεργοποιημένη",
     "heating_off": "Θέρμανση απενεργοποιημένη",
-    "window_closed": "Παράθυρο κλειστό"
+    "window_closed": "Παράθυρο κλειστό",
+    "door_open": "Πόρτα ανοιχτή",
+    "degraded_mode": "Υποβαθμισμένη λειτουργία",
+    "connection_lost": "Απώλεια σύνδεσης: {name}",
+    "low_battery": "Χαμηλή μπαταρία: {name}",
+    "airing_finished": "Ο αερισμός ολοκληρώθηκε",
+    "valve_maintenance": "Συντήρηση βαλβίδας",
+    "devices_released": "Συσκευές ελεύθερες",
+    "anomaly_no_heat_delivery": "Χωρίς απόδοση θέρμανσης",
+    "anomaly_no_heat_delivery_trv": "Χωρίς απόδοση θέρμανσης: {name}",
+    "anomaly_valve_stuck_open": "Βαλβίδα κολλημένη ανοιχτή",
+    "anomaly_valve_stuck_open_trv": "Βαλβίδα κολλημένη ανοιχτή: {name}",
+    "anomaly_unexpected_rapid_loss": "Πιθανό ανοιχτό παράθυρο",
+    "anomaly_sustained_parasitic_loss": "Συνεχής απώλεια θερμότητας"
   }
 }

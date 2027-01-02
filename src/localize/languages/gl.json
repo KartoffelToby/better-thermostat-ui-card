@@ -1,7 +1,10 @@
 {
   "common": {
     "version": "versión",
-    "current": "Actual"
+    "current": "Actual",
+    "current_humidity": "Humidade actual",
+    "current_temperature": "Temperatura actual",
+    "target_temperature": "Temperatura obxectivo"
   },
   "editor": {
     "card": {
@@ -11,7 +14,7 @@
         "disable_menu": "Desactivar menú",
         "disable_battery_warning": "Desactivar alerta de batería",
         "disable_buttons": "Desactivar botóns máis/menos",
-		"disable_slider": "Desactivar desprazador",
+        "disable_slider": "Desactivar desprazador",
         "show_temperature_control": "Mostrar control de temperatura",
         "collapsible_controls": "Controis pregables",
         "disable_connection_lost_warning": "Desactivar aviso de perda de conexión",
@@ -20,13 +23,50 @@
         "section_display": "Visualización",
         "section_interaction": "Interacción",
         "section_features": "Funcionalidades",
-        "section_warnings": "Avisos"
+        "section_warnings": "Avisos",
+        "disable_presets": "Desactivar o botón de predefinidos",
+        "disable_all_buttons": "Desactivar todos os botóns",
+        "show_current_as_primary": "Mostrar a temperatura actual como principal",
+        "show_secondary": "Mostrar información secundaria",
+        "prevent_interaction_on_scroll": "Evitar interacción ao desprazarse",
+        "debug_battery": "Depuración: Mostrar alerta de batería",
+        "debug_connection": "Depuración: Mostrar aviso de perda de conexión",
+        "debug_degraded": "Depuración: Mostrar aviso de modo degradado",
+        "section_colors": "Cores",
+        "section_colors_helper": "Substitúe as cores empregadas para os modos HVAC e os predefinidos. Escolle unha cor do tema ou baleira un selector para restaurar o valor predeterminado.",
+        "section_sensors": "Sensores externos",
+        "window_sensor": "Sensor de fiestra",
+        "humidity_sensor": "Sensor de humidade",
+        "not_bt_info": "A entidade seleccionada non é unha entidade de Better Thermostat. A tarxeta segue funcionando con ela, pero para mostrar os estados de fiestra aberta e humidade debes seleccionar os sensores correspondentes na sección «Sensores externos».",
+        "control_active_preset": "Axustar a temperatura do preaxuste activo",
+        "disable_anomaly_warning": "Desactivar os avisos de fallo",
+        "debug_anomaly": "Depuración: Mostrar aviso de fallo",
+        "color_idle": "Inactivo",
+        "color_anomaly": "Fallo"
       }
     }
   },
   "extra_states": {
     "window_open": "Fiestra aberta",
     "eco": "Eco",
-    "summer": "Verán"
+    "summer": "Verán",
+    "door_open": "Porta aberta",
+    "cooling": "Arrefriando",
+    "heating": "Quentando",
+    "cooling_off": "Arrefriamento apagado",
+    "heating_off": "Calefacción apagada",
+    "degraded_mode": "Modo degradado",
+    "connection_lost": "Conexión perdida: {name}",
+    "low_battery": "Batería baixa: {name}",
+    "window_closed": "Fiestra pechada",
+    "airing_finished": "Ventilación rematada",
+    "valve_maintenance": "Mantemento da válvula",
+    "devices_released": "Dispositivos liberados",
+    "anomaly_no_heat_delivery": "Sen entrega de calor",
+    "anomaly_no_heat_delivery_trv": "Sen entrega de calor: {name}",
+    "anomaly_valve_stuck_open": "Válvula atascada aberta",
+    "anomaly_valve_stuck_open_trv": "Válvula atascada aberta: {name}",
+    "anomaly_unexpected_rapid_loss": "Posible ventá aberta",
+    "anomaly_sustained_parasitic_loss": "Perda de calor sostida"
   }
 }

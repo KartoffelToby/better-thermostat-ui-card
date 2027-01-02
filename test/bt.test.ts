@@ -2,8 +2,12 @@ import { describe, expect, it } from "bun:test";
 import {
   findBtStubEntity,
   formatHumidity,
+  isAiringFinished,
   isBtEntity,
+  isDevicesReleased,
   isDoorOpen,
+  isSummerMode,
+  isValveMaintenance,
   isWindowOpen,
 } from "../src/shared/bt";
 
@@ -23,8 +27,11 @@ const hassWith = (states: Record<string, unknown>, extra: Partial<any> = {}) =>
   ({
     states,
     // Mirrors HA: a provided value overrides the attribute's raw value.
-    formatEntityAttributeValue: (stateObj: any, attr: string, value?: unknown) =>
-      `${value ?? stateObj.attributes[attr]} %`,
+    formatEntityAttributeValue: (
+      stateObj: any,
+      attr: string,
+      value?: unknown,
+    ) => `${value ?? stateObj.attributes[attr]} %`,
     formatEntityState: (stateObj: any) => `${stateObj.state} %`,
     ...extra,
   }) as any;
@@ -153,5 +160,40 @@ describe("formatHumidity", () => {
     expect(
       formatHumidity(hassBad, plainEntity(), { humidity_sensor: "sensor.hum" }),
     ).toBeUndefined();
+  });
+});
+
+describe("BT 2.1 operational helpers", () => {
+  it("recognizes window/door fallback from heating_blocked_by", () => {
+    expect(
+      isWindowOpen(undefined, btEntity({ heating_blocked_by: "window" })),
+    ).toBe(true);
+    expect(isDoorOpen(btEntity({ heating_blocked_by: "door" }))).toBe(true);
+  });
+
+  it("detects airing_finished, valve_maintenance, devices_released, and summer", () => {
+    expect(
+      isAiringFinished(
+        undefined,
+        btEntity({ window_open: true, airing: "finished" }),
+      ),
+    ).toBe(true);
+    expect(
+      isAiringFinished(
+        undefined,
+        btEntity({ window_open: false, airing: "finished" }),
+      ),
+    ).toBe(false);
+    expect(
+      isValveMaintenance(btEntity({ heating_blocked_by: "valve_maintenance" })),
+    ).toBe(true);
+    expect(isDevicesReleased(btEntity({ devices_released: true }))).toBe(true);
+    expect(
+      isDevicesReleased(btEntity({ heating_blocked_by: "devices_released" })),
+    ).toBe(true);
+    expect(
+      isSummerMode(btEntity({ heating_blocked_by: "no_call_for_heat" })),
+    ).toBe(true);
+    expect(isSummerMode(btEntity({ call_for_heat: false }))).toBe(true);
   });
 });

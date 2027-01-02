@@ -14,7 +14,7 @@
         "disable_menu": "Zakázat menu",
         "disable_battery_warning": "Zakázat upozornění baterie",
         "disable_buttons": "Zakázat tlačítka plus/minus",
-		"disable_slider": "Zakázat posuvník",
+        "disable_slider": "Zakázat posuvník",
         "show_temperature_control": "Zobrazit ovládání teploty",
         "collapsible_controls": "Sbalitelné ovládání",
         "show_current_as_primary": "Zobrazit aktuální teplotu jako hlavní",
@@ -26,7 +26,23 @@
         "section_display": "Zobrazení",
         "section_interaction": "Interakce",
         "section_features": "Funkce",
-        "section_warnings": "Upozornění"
+        "section_warnings": "Upozornění",
+        "disable_presets": "Zakázat tlačítko předvoleb",
+        "disable_all_buttons": "Zakázat všechna tlačítka",
+        "debug_battery": "Debug: Zobrazit upozornění baterie",
+        "debug_connection": "Debug: Zobrazit upozornění na ztrátu spojení",
+        "debug_degraded": "Debug: Zobrazit upozornění na zhoršený režim",
+        "section_colors": "Barvy",
+        "section_colors_helper": "Přepište barvy použité pro režimy HVAC a předvolby. Vyberte barvu motivu nebo výběr vymažte pro obnovení výchozí barvy.",
+        "section_sensors": "Externí senzory",
+        "window_sensor": "Okenní senzor",
+        "humidity_sensor": "Senzor vlhkosti",
+        "not_bt_info": "Vybraná entita není entitou Better Thermostat. Karta s ní stále funguje, ale pro zobrazení stavu otevřeného okna a vlhkosti musíte vybrat odpovídající senzory v sekci „Externí senzory“.",
+        "control_active_preset": "Upravit teplotu aktivní předvolby",
+        "disable_anomaly_warning": "Vypnout varování o poruše",
+        "debug_anomaly": "Debug: Zobrazit varování o poruše",
+        "color_idle": "Nečinný",
+        "color_anomaly": "Porucha"
       }
     }
   },
@@ -38,6 +54,19 @@
     "heating": "Topení",
     "cooling_off": "Chlazení vypnuto",
     "heating_off": "Topení vypnuto",
-    "window_closed": "Okno zavřeno"
+    "window_closed": "Okno zavřeno",
+    "door_open": "Dveře otevřeny",
+    "degraded_mode": "Zhoršený režim",
+    "connection_lost": "Ztráta spojení: {name}",
+    "low_battery": "Slabá baterie: {name}",
+    "airing_finished": "Větrání dokončeno",
+    "valve_maintenance": "Údržba ventilu",
+    "devices_released": "Zařízení uvolněna",
+    "anomaly_no_heat_delivery": "Žádný topný účinek",
+    "anomaly_no_heat_delivery_trv": "Žádný topný účinek: {name}",
+    "anomaly_valve_stuck_open": "Ventil zaseknutý otevřený",
+    "anomaly_valve_stuck_open_trv": "Ventil zaseknutý otevřený: {name}",
+    "anomaly_unexpected_rapid_loss": "Podezření na otevřené okno",
+    "anomaly_sustained_parasitic_loss": "Trvalá tepelná ztráta"
   }
 }

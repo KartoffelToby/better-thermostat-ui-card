@@ -1,5 +1,6 @@
 import { css } from "lit";
 import { HvacAction, HvacMode } from "mushroom-cards/src/ha";
+import { BtClimateEntity, isEcoModeActive } from "./climate";
 import { computeCssColor } from "./color";
 
 // Modes the card colors/icons: hvac modes plus BT preset modes.
@@ -50,37 +51,46 @@ export const CLIMATE_PRESET_COLOR_KEYS = [
   "home",
 ] as const;
 
+export const CLIMATE_EXTRA_COLOR_KEYS = [
+  "idle",
+  "summer",
+  "window_open",
+  "anomaly",
+  "humidity",
+] as const;
+
 export const CLIMATE_COLOR_KEYS = [
   ...CLIMATE_HVAC_COLOR_KEYS,
   ...CLIMATE_PRESET_COLOR_KEYS,
+  ...CLIMATE_EXTRA_COLOR_KEYS,
 ] as const;
 
 export type ClimateColorKey = (typeof CLIMATE_COLOR_KEYS)[number];
 
-// Card config: color per mode/preset — a theme token (`deep-orange`), or any
-// raw CSS color (`#ff00ff`, `rgb(1,2,3)`) as escape hatch.
-export type ClimateColorsConfig = Partial<Record<ClimateColorKey, string>>;
+export type ClimateColorValue = string | number[];
 
-const colorVar = (key: string) => `var(--bt-color-${key.replace(/_/g, "-")})`;
+export type ClimateColorsConfig = Partial<
+  Record<ClimateColorKey, ClimateColorValue>
+>;
+
+const CLIMATE_COLOR_KEY_SET = new Set<string>(CLIMATE_COLOR_KEYS);
+
+const COLOR_VAR_MAP = new Map<string, string>(
+  CLIMATE_COLOR_KEYS.map((key) => [
+    key,
+    `var(--bt-color-${key.replace(/_/g, "-")})`,
+  ]),
+);
 
 export function climateColor(mode: ClimateMode | string): string {
-  const key = (CLIMATE_COLOR_KEYS as readonly string[]).includes(mode)
-    ? mode
-    : "off";
-  return colorVar(key);
+  return COLOR_VAR_MAP.get(mode) ?? "var(--bt-color-off)";
 }
 
-// Action → color: "idle" keeps its own color (core's --state-climate-idle);
-// everything else follows the mode it implies (heating → heat, fan →
-// fan_only, preheating/defrosting → heat); unknown actions fall back to off.
 export function climateActionColor(action: HvacAction | string): string {
-  if (action === "idle") return colorVar("idle");
+  if (action === "idle") return COLOR_VAR_MAP.get("idle")!;
   return climateColor(CLIMATE_HVAC_ACTION_TO_MODE[action] ?? "off");
 }
 
-// Color for the entity's current state: the themeable --bt-color-* layer for
-// known modes (so the `colors:` config and themes apply everywhere — dial,
-// buttons, features alike), HA's unavailable color for unavailable entities.
 export function climateStateColor(stateObj: { state: string }): string {
   if (stateObj.state === "unavailable") {
     return "var(--state-unavailable-color)";
@@ -88,19 +98,96 @@ export function climateStateColor(stateObj: { state: string }): string {
   return climateColor(stateObj.state);
 }
 
-// Inline style overrides for the ha-card element from the `colors:` config.
 export function climateColorOverrides(
   colors?: ClimateColorsConfig,
 ): Record<string, string> {
   const styles: Record<string, string> = {};
   if (!colors) return styles;
   for (const [key, value] of Object.entries(colors)) {
-    if (!value || !(CLIMATE_COLOR_KEYS as readonly string[]).includes(key)) {
+    if (!CLIMATE_COLOR_KEY_SET.has(key)) {
+      continue;
+    }
+    const isValidString = typeof value === "string" && value.length > 0;
+    const isValidTuple =
+      Array.isArray(value) &&
+      value.length === 3 &&
+      value.every((v) => typeof v === "number" && Number.isFinite(v));
+    if (!isValidString && !isValidTuple) {
       continue;
     }
     styles[`--bt-color-${key.replace(/_/g, "-")}`] = computeCssColor(value);
   }
   return styles;
+}
+
+export interface AccentColors {
+  stateColor: string;
+  actionColor: string;
+}
+
+export function resolveActiveAccentColors(
+  stateObj: BtClimateEntity,
+  opStatus: { kind: string },
+): AccentColors {
+  if (opStatus.kind === "fault") {
+    return {
+      stateColor: "var(--bt-color-anomaly)",
+      actionColor: "var(--bt-color-anomaly)",
+    };
+  }
+  if (
+    opStatus.kind === "airing_finished" ||
+    opStatus.kind === "suspected_window" ||
+    opStatus.kind === "devices_released"
+  ) {
+    return {
+      stateColor: "var(--warning-color, #ffa600)",
+      actionColor: "var(--warning-color, #ffa600)",
+    };
+  }
+  if (opStatus.kind === "window_open" || opStatus.kind === "door_open") {
+    return {
+      stateColor: "var(--bt-color-window-open)",
+      actionColor: "var(--bt-color-window-open)",
+    };
+  }
+  if (opStatus.kind === "valve_maintenance") {
+    return {
+      stateColor: "var(--info-color)",
+      actionColor: "var(--info-color)",
+    };
+  }
+  if (opStatus.kind === "summer") {
+    return {
+      stateColor: "var(--bt-color-summer)",
+      actionColor: "var(--bt-color-summer)",
+    };
+  }
+  if (stateObj.state === "off") {
+    const offColor = climateColor("off");
+    return { stateColor: offColor, actionColor: offColor };
+  }
+  const preset = stateObj.attributes.preset_mode;
+  if (preset != null && preset !== "none") {
+    const presetColor = climateColor(preset);
+    return { stateColor: presetColor, actionColor: presetColor };
+  }
+  if (isEcoModeActive(stateObj)) {
+    const ecoColor = climateColor("eco");
+    return { stateColor: ecoColor, actionColor: ecoColor };
+  }
+  const hvacAction = stateObj.attributes.hvac_action;
+  if (hvacAction && hvacAction !== "off") {
+    return {
+      stateColor:
+        hvacAction === "idle"
+          ? climateStateColor(stateObj)
+          : climateActionColor(hvacAction),
+      actionColor: climateActionColor(hvacAction),
+    };
+  }
+  const stateColor = climateStateColor(stateObj);
+  return { stateColor, actionColor: stateColor };
 }
 
 // Defaults defined in terms of the legacy RGB-triplet chain
@@ -127,6 +214,8 @@ export const climateColorDefaultStyles = css`
     --bt-color-home: rgb(var(--bt-state-home));
     --bt-color-grey: rgb(var(--rgb-grey));
     --bt-color-summer: #ffb300;
+    --bt-color-window-open: var(--info-color);
+    --bt-color-anomaly: var(--error-color, #f44336);
     --bt-color-humidity: #6fa3d6;
     --bt-badge-background: #202020;
   }

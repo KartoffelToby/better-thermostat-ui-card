@@ -56,12 +56,32 @@ export type BtClimateAttributes = Omit<
   errors?: string;
   degraded_mode?: boolean;
   eco_mode?: boolean;
+  anomalies?: string[];
+  trv_anomalies?: Record<string, string[]>;
+  heating_blocked_by?: string | null;
+  devices_released?: boolean;
+  released_trvs?: string[];
+  active_overrides?: string[];
+  airing?: "closed" | "airing" | "finished" | string;
+  airing_started_at?: string | null;
+  boost_ends_at?: string | null;
   [key: string]: any;
 };
 
 export type BtClimateEntity = Omit<ClimateEntity, "attributes"> & {
   attributes: BtClimateAttributes;
 };
+
+export function orderHvacModes(
+  hvacModes: readonly string[] | undefined,
+  fallback: readonly string[] = [],
+): string[] {
+  const source =
+    Array.isArray(hvacModes) && hvacModes.length > 0 ? hvacModes : fallback;
+  const unique = [...new Set(source)];
+  const withoutOff = unique.filter((mode) => mode !== "off");
+  return unique.includes("off") ? [...withoutOff, "off"] : withoutOff;
+}
 
 export function isEcoModeActive(stateObj: BtClimateEntity): boolean {
   return (

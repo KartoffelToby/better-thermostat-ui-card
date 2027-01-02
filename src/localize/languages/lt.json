@@ -1,7 +1,10 @@
 {
   "common": {
     "version": "versija",
-    "current": "dabartinė"
+    "current": "dabartinė",
+    "current_humidity": "Dabartinė drėgmė",
+    "current_temperature": "Dabartinė temperatūra",
+    "target_temperature": "Tikslinė temperatūra"
   },
   "editor": {
     "card": {
@@ -10,7 +13,7 @@
         "disable_menu": "Išjungti meniu",
         "disable_battery_warning": "Išjungti baterijos pranešimą",
         "disable_buttons": "Nerodyti plius/minus mygtukų",
-		"disable_slider": "Išjungti slankiklį",
+        "disable_slider": "Išjungti slankiklį",
         "disable_humidity": "Išjungti drėgmės rodymą",
         "show_temperature_control": "Rodyti temperatūros valdymą",
         "collapsible_controls": "Sulankstomi valdikliai",
@@ -20,13 +23,50 @@
         "section_display": "Rodymas",
         "section_interaction": "Sąveika",
         "section_features": "Funkcijos",
-        "section_warnings": "Įspėjimai"
+        "section_warnings": "Įspėjimai",
+        "disable_presets": "Išjungti išankstinių nustatymų mygtuką",
+        "disable_all_buttons": "Išjungti visus mygtukus",
+        "show_current_as_primary": "Rodyti dabartinę temperatūrą kaip pagrindinę",
+        "show_secondary": "Rodyti papildomą informaciją",
+        "prevent_interaction_on_scroll": "Neleisti sąveikos slenkant",
+        "debug_battery": "Derinimas: Rodyti baterijos įspėjimą",
+        "debug_connection": "Derinimas: Rodyti ryšio praradimo įspėjimą",
+        "debug_degraded": "Derinimas: Rodyti pabloginto režimo įspėjimą",
+        "section_colors": "Spalvos",
+        "section_colors_helper": "Pakeiskite spalvas, naudojamas HVAC režimams ir išankstiniams nustatymams. Pasirinkite temos spalvą arba išvalykite parinkiklį, kad atkurtumėte numatytąją spalvą.",
+        "section_sensors": "Išoriniai jutikliai",
+        "window_sensor": "Lango jutiklis",
+        "humidity_sensor": "Drėgmės jutiklis",
+        "not_bt_info": "Pasirinktas objektas nėra Better Thermostat objektas. Kortelė su juo vis tiek veikia, tačiau norint rodyti atidaryto lango ir drėgmės būsenas, skiltyje „Išoriniai jutikliai“ reikia pasirinkti atitinkamus jutiklius.",
+        "control_active_preset": "Reguliuoti aktyvaus nustatymo temperatūrą",
+        "disable_anomaly_warning": "Išjungti gedimo įspėjimus",
+        "debug_anomaly": "Debug: Rodyti gedimo įspėjimą",
+        "color_idle": "Laukia",
+        "color_anomaly": "Gedimas"
       }
     }
   },
   "extra_states": {
     "window_open": "Atidarytas langas",
     "eco": "ECO",
-    "summer": "Vasaros rėžimas"
+    "summer": "Vasaros rėžimas",
+    "door_open": "Atidarytos durys",
+    "cooling": "Vėsinama",
+    "heating": "Šildoma",
+    "cooling_off": "Vėsinimas išjungtas",
+    "heating_off": "Šildymas išjungtas",
+    "degraded_mode": "Pablogintas režimas",
+    "connection_lost": "Ryšys prarastas: {name}",
+    "low_battery": "Senka baterija: {name}",
+    "window_closed": "Uždarytas langas",
+    "airing_finished": "Vėdinimas baigtas",
+    "valve_maintenance": "Vožtuvo priežiūra",
+    "devices_released": "Įrenginiai atlaisvinti",
+    "anomaly_no_heat_delivery": "Nėra šildymo poveikio",
+    "anomaly_no_heat_delivery_trv": "Nėra šildymo poveikio: {name}",
+    "anomaly_valve_stuck_open": "Vožtuvas užstrigo atidarytas",
+    "anomaly_valve_stuck_open_trv": "Vožtuvas užstrigo atidarytas: {name}",
+    "anomaly_unexpected_rapid_loss": "Įtariamas atidarytas langas",
+    "anomaly_sustained_parasitic_loss": "Nuolatinis šilumos praradimas"
   }
 }

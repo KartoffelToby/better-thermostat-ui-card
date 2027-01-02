@@ -3,25 +3,28 @@ import { customElement, state } from "lit/decorators.js";
 import memoizeOne from "memoize-one";
 import { fireEvent, LovelaceCardEditor } from "mushroom-cards/src/ha";
 import { computeActionsFormSchema } from "mushroom-cards/src/shared/config/actions-config";
-import { APPEARANCE_FORM_SCHEMA } from "mushroom-cards/src/shared/config/appearance-config";
+import { computeAppearanceFormSchema } from "mushroom-cards/src/shared/config/appearance-config";
 import { MushroomBaseElement } from "mushroom-cards/src/utils/base-element";
-import { GENERIC_LABELS } from "mushroom-cards/src/utils/form/generic-fields";
 import { HaFormSchema } from "mushroom-cards/src/utils/form/ha-form";
-import { loadHaComponents } from "mushroom-cards/src/utils/loader";
 import { BetterThermostatUISmallCardConfig } from "./climate-card-config";
 import { CLIMATE_CARD_EDITOR_NAME, CLIMATE_ENTITY_DOMAINS } from "./const";
 import { isBtEntity } from "../shared/bt";
-import { createChainedLocalize } from "../shared/localize";
 import {
-  CLIMATE_LABELS,
-  computeColorLabel,
+  createChainedLocalize,
+  localizeMushroomSelectorValue,
+} from "../shared/localize";
+import { controlsActivePreset } from "../shared/preset-temperature";
+import {
   computeColorsSchema,
   computeDisplaySection,
+  computeEditorLabel,
   computeFeaturesSection,
   computeInteractionSection,
   computeSensorsSection,
   computeWarningsSection,
 } from "../shared/editor-schema";
+
+const APPEARANCE_FORM_SCHEMA = computeAppearanceFormSchema();
 
 const computeSchema = memoizeOne(
   (isBt: boolean, hvacModes?: string, presetModes?: string): HaFormSchema[] => [
@@ -39,12 +42,12 @@ const computeSchema = memoizeOne(
     ...(!isBt ? [computeSensorsSection()] : []),
     computeDisplaySection([
       { name: "show_temperature_control" },
+      { name: "show_secondary" },
       { name: "collapsible_controls" },
     ]),
-    computeColorsSchema(hvacModes, presetModes),
-    computeInteractionSection(),
+    computeColorsSchema(hvacModes, presetModes, isBt),
+    computeInteractionSection({ includeSlider: true, includeMenu: false }),
     computeFeaturesSection(),
-    // Warnings rely on BT-only attributes (batteries, errors, degraded_mode)
     ...(isBt ? [computeWarningsSection(true)] : []),
     ...computeActionsFormSchema(),
   ],
@@ -74,11 +77,6 @@ export class ClimateCardEditor
     ];
   }
 
-  connectedCallback() {
-    super.connectedCallback();
-    void loadHaComponents();
-  }
-
   public setConfig(config: BetterThermostatUISmallCardConfig): void {
     this._config = config;
   }
@@ -89,28 +87,8 @@ export class ClimateCardEditor
       : undefined;
   }
 
-  private _computeLabel = (schema: HaFormSchema) => {
-    const localize = createChainedLocalize(this.hass!);
-    if (schema.name === "colors") {
-      return localize("editor.card.climate.section_colors");
-    }
-    const colorLabel = computeColorLabel(
-      this.hass!,
-      this._stateObj,
-      schema.name,
-      localize,
-    );
-    if (colorLabel !== undefined) return colorLabel;
-    if (GENERIC_LABELS.includes(schema.name)) {
-      return localize(`editor.card.generic.${schema.name}`);
-    }
-    if (CLIMATE_LABELS.includes(schema.name)) {
-      return localize(`editor.card.climate.${schema.name}`);
-    }
-    return this.hass!.localize(
-      `ui.panel.lovelace.editor.card.generic.${schema.name}`,
-    );
-  };
+  private _computeLabel = (schema: HaFormSchema) =>
+    computeEditorLabel(this.hass!, this._stateObj, schema.name);
 
   private _computeHelper = (schema: HaFormSchema) =>
     schema.name === "colors"
@@ -118,6 +96,9 @@ export class ClimateCardEditor
           "editor.card.climate.section_colors_helper",
         )
       : undefined;
+
+  private _localizeValue = (key: string) =>
+    localizeMushroomSelectorValue(this.hass, key);
 
   protected render() {
     if (!this.hass || !this._config) {
@@ -134,36 +115,44 @@ export class ClimateCardEditor
     const schema = computeSchema(
       isBt,
       stateObj ? (stateObj.attributes.hvac_modes ?? []).join(",") : undefined,
-      // Only offer colors for the presets the TRV actually exposes.
       stateObj ? (stateObj.attributes.preset_modes ?? []).join(",") : undefined,
     );
 
     return html`
-      ${entityMissing
-        ? html`
-            <ha-alert alert-type="warning">
-              ${this.hass.localize(
-                "ui.panel.lovelace.warning.entity_not_found",
-                { entity: this._config.entity },
-              )}
-            </ha-alert>
-          `
-        : nothing}
-      ${stateObj && !isBt
-        ? html`
-            <ha-alert alert-type="info">
-              ${createChainedLocalize(this.hass)(
-                "editor.card.climate.not_bt_info",
-              )}
-            </ha-alert>
-          `
-        : nothing}
+      ${
+        entityMissing
+          ? html`
+              <ha-alert alert-type="warning">
+                ${this.hass.localize(
+                  "ui.panel.lovelace.warning.entity_not_found",
+                  { entity: this._config.entity },
+                )}
+              </ha-alert>
+            `
+          : nothing
+      }
+      ${
+        stateObj && !isBt
+          ? html`
+              <ha-alert alert-type="info">
+                ${createChainedLocalize(this.hass)(
+                  "editor.card.climate.not_bt_info",
+                )}
+              </ha-alert>
+            `
+          : nothing
+      }
       <ha-form
         .hass=${this.hass}
-        .data=${{ low_battery_threshold: 10, ...this._config }}
+        .data=${{
+          low_battery_threshold: 10,
+          ...this._config,
+          control_active_preset: controlsActivePreset(this._config),
+        }}
         .schema=${schema}
         .computeLabel=${this._computeLabel}
         .computeHelper=${this._computeHelper}
+        .localizeValue=${this._localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -175,7 +164,9 @@ export class ClimateCardEditor
     // cleared — don't persist that noise in the YAML.
     if (value.colors) {
       const colors = Object.fromEntries(
-        Object.entries(value.colors).filter(([, v]) => v),
+        Object.entries(value.colors).filter(([, v]) =>
+          Array.isArray(v) ? v.length === 3 : Boolean(v),
+        ),
       );
       if (Object.keys(colors).length === 0) {
         delete value.colors;

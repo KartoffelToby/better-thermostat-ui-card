@@ -1,6 +1,14 @@
+import {
+  clampPresetToBound,
+  getActivePresetTarget,
+  getPresetTemperature,
+  presetTemperatureFormatOptions,
+  setPresetTemperature,
+  snapPresetTemperature,
+  stepPresetTemperature,
+} from "../shared/preset-temperature";
 import { CSSResultGroup, html, nothing, PropertyValues } from "lit";
 import { ResizeController } from "@lit-labs/observers/resize-controller.js";
-
 import {
   HvacMode,
   HomeAssistant,
@@ -9,14 +17,15 @@ import {
   isAvailable,
   formatNumber,
   fireEvent,
+  LovelaceGridOptions,
 } from "mushroom-cards/src/ha";
-import { LovelaceGridOptions } from "mushroom-cards/src/ha";
 import { MushroomBaseElement } from "mushroom-cards/src/utils/base-element";
 import { registerCustomCard } from "mushroom-cards/src/utils/custom-cards";
 import { CLIMATE_CARD_EDITOR_NAME, CLIMATE_CARD_NAME } from "./const";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { StyleInfo } from "lit/directives/style-map.js";
+import { keyed } from "lit/directives/keyed.js";
 import { classMap } from "lit/directives/class-map.js";
 import { BetterThermostatUINormalCardConfig } from "./climate-card-config";
 import {
@@ -28,39 +37,35 @@ import {
   mdiDoorOpen,
   mdiDotsVertical,
   mdiWaterPercent,
-  mdiAlert,
-  mdiBatteryAlert,
-  mdiWifiStrengthOffOutline,
   mdiWhiteBalanceSunny,
+  mdiWindowShutterAlert,
+  mdiValve,
+  mdiHandBackRight,
 } from "@mdi/js";
 import { ShadowStyles } from "./style";
 import {
   BtClimateEntity,
   ClimateEntityFeature,
   UNAVAILABLE,
+  orderHvacModes,
   setClimateMode,
   supportsFeature,
 } from "../shared/climate";
 import { stateActive } from "../shared/state-color";
 import {
-  CLIMATE_HVAC_ACTION_TO_MODE,
   climateColor,
   climateColorDefaultStyles,
   climateColorOverrides,
   climateStateColor,
   getHvacModeIcon,
+  resolveActiveAccentColors,
 } from "../shared/climate-colors";
 import { alphaColor } from "../shared/color";
+import { findBtStubEntity, formatHumidity } from "../shared/bt";
 import {
-  findBtStubEntity,
-  formatHumidity,
-  isDoorOpen,
-  isWindowOpen,
-} from "../shared/bt";
-import {
-  getErrorEntityId,
-  getLowBattery,
-  isDegraded,
+  BtAlertItem,
+  BtOperationalStatus,
+  resolveBtOperationalStatus,
 } from "../shared/bt-status";
 import { shouldUpdateForHass } from "../shared/has-changed";
 import { createChainedLocalize } from "../shared/localize";
@@ -69,8 +74,13 @@ import {
   PresetOverlayController,
   presetOverlayStyle,
 } from "../shared/preset-overlay";
-import { btStateColorsStyle, btAnimationsStyle } from "../shared/styles";
+import {
+  btAlertsStyle,
+  btAnimationsStyle,
+  btStateColorsStyle,
+} from "../shared/styles";
 import "./features/hui-card-features";
+import { filterModes } from "./features/types";
 import type { LovelaceCardFeatureContext } from "./features/types";
 
 const SLIDER_MODES: Record<HvacMode, string> = {
@@ -83,11 +93,6 @@ const SLIDER_MODES: Record<HvacMode, string> = {
   off: "full",
 };
 
-// While the user interacts, incoming hass updates must not clobber the local
-// setpoint: the debounced service call fires after 1000 ms and Better
-// Thermostat's round-trip (service → TRV ack → state update) can take a
-// couple of seconds more. Could be released early on the entity's next state
-// echo, but a fixed window is simpler and safe.
 const INTERACTION_HOLDOFF_MS = 3000;
 
 function simpleDebounce<T extends (...args: any[]) => void>(
@@ -122,10 +127,11 @@ export class BetterThermostatUINormalCard
   @state() private _targetTemperature: Partial<
     Record<"value" | "low" | "high", number>
   > = {};
-  // When the user is actively interacting (dragging) the slider, prevent
-  // `willUpdate` from overwriting the in-progress value from the hass state
-  // updates. The circular slider fires `value-changing` events while dragging.
+  private _colorOverrides: Record<string, string> = {};
   private _isDragging = false;
+  private _targetKey = "";
+  private _targetVersion = 0;
+  private _pendingPresetTargets = new Set<"low" | "high">();
   private _lastInteraction = 0;
   private _holdoffResyncTimer?: number;
   @state() private _selectTarget: "value" | "low" | "high" = "low";
@@ -147,11 +153,11 @@ export class BetterThermostatUINormalCard
     };
   }
 
-  // Measures the dial container's height so render() can cap the wrapper to
-  // it. Retargeted from the host to the actual `.container` element in
-  // updated() — the host only reports its own resize.
   private _resizeController = new ResizeController(this, {
-    callback: (entries) => entries[0]?.contentRect.height,
+    callback: (entries) => {
+      const height = entries[0]?.contentRect.height;
+      return height ? Math.round(Math.min(height, 320)) : undefined;
+    },
   });
 
   private _sizeController = new ResizeController(this, {
@@ -173,9 +179,6 @@ export class BetterThermostatUINormalCard
 
   protected updated(changedProperties: PropertyValues) {
     super.updated(changedProperties);
-    // The observed elements can appear late (entity absent at first render)
-    // or be recreated after a `nothing` render — (re)target the resize
-    // observers whenever the rendered element changes.
     const wrapper = this.shadowRoot?.querySelector(".bt-wrapper");
     if (wrapper && wrapper !== this._observedWrapper) {
       this._sizeController.unobserve(this._observedWrapper ?? this);
@@ -190,15 +193,21 @@ export class BetterThermostatUINormalCard
     }
   }
 
-  // hass is replaced on every state tick of ANY entity — only re-render for
-  // changes the card actually displays.
+  private get _activePresetTarget() {
+    return getActivePresetTarget(this.hass, this._config?.entity, this._config);
+  }
+
   protected shouldUpdate(changed: PropertyValues): boolean {
     if (changed.size === 1 && changed.has("hass")) {
       const oldHass = changed.get("hass") as HomeAssistant | undefined;
+      const preset = this._activePresetTarget;
       return shouldUpdateForHass(oldHass, this.hass, [
         this._config?.entity,
         this._config?.window_sensor,
         this._config?.humidity_sensor,
+        preset?.entityId,
+        preset?.lowEntityId,
+        preset?.highEntityId,
       ]);
     }
     return true;
@@ -207,13 +216,12 @@ export class BetterThermostatUINormalCard
   public getCardSize(): number {
     return 5;
   }
+
   public getGridOptions(): LovelaceGridOptions {
     const columns = 12;
     let rows = 5;
     let min_rows = 4;
     const min_columns = 6;
-    // Like the HA core thermostat card: reserve extra rows for features so
-    // they don't eat into the dial's space.
     if (this._config?.features?.length) {
       const featureHeight = Math.ceil((this._config.features.length * 2) / 3);
       rows += featureHeight;
@@ -232,28 +240,97 @@ export class BetterThermostatUINormalCard
       throw new Error("Specify an entity from within the climate domain");
     }
 
+    this._resetTargetInteraction();
     this._config = {
       disable_buttons: true,
-	  disable_slider: false,
+      disable_slider: false,
       ...config,
     };
+    this._colorOverrides = climateColorOverrides(this._config.colors);
+    this.preventInteractionOnScroll = Boolean(
+      this._config.prevent_interaction_on_scroll,
+    );
+  }
+
+  private _resetTargetInteraction() {
+    this._targetVersion++;
+    this._isDragging = false;
+    this._pendingPresetTargets.clear();
+    this._lastInteraction = 0;
+    window.clearTimeout(this._holdoffResyncTimer);
   }
 
   private _handleMoreInfo() {
-    // Dispatch the event on this element so the local more-info mixin
-    // listener catches it. Also, ensure the entity id gets passed to the
-    // more-info dialog.
     fireEvent(this, "hass-more-info", {
       entityId: this._config?.entity ?? null,
     });
   }
 
+  private _onMoreInfoClick = (e: Event) => {
+    e.stopPropagation();
+    this._handleMoreInfo();
+  };
+
+  private _onModeButtonClick = (ev: Event) => {
+    const mode = (ev.currentTarget as HTMLElement & { mode?: string }).mode;
+    if (mode) this.triggerModeChange(mode);
+  };
+
+  private _onPresetOverlayOpen = (ev: Event) => {
+    ev.stopPropagation();
+    this._presetOverlay.setOpen(true);
+  };
+
+  private _onAlertChipClick = (ev: Event) => {
+    ev.stopPropagation();
+    ev.preventDefault();
+    const entityId = (ev.currentTarget as HTMLElement & { entityId?: string })
+      .entityId;
+    if (!entityId) return;
+    fireEvent(this, "hass-more-info", { entityId });
+  };
+
   protected willUpdate(changed: PropertyValues) {
     if (changed.has("hass") || changed.has("_config")) {
+      const stateObj = this._config?.entity
+        ? (this.hass.states[this._config.entity] as BtClimateEntity | undefined)
+        : undefined;
+      const preset = this._activePresetTarget;
+      const targetMode = preset
+        ? this._presetRange
+          ? "preset_range"
+          : this._presetTemperature != null
+            ? "preset"
+            : "readonly"
+        : !stateObj
+          ? "readonly"
+          : supportsFeature(
+                stateObj,
+                ClimateEntityFeature.TARGET_TEMPERATURE_RANGE,
+              ) &&
+              stateObj.attributes.target_temp_low != null &&
+              stateObj.attributes.target_temp_high != null
+            ? "range"
+            : supportsFeature(
+                  stateObj,
+                  ClimateEntityFeature.TARGET_TEMPERATURE,
+                ) && stateObj.attributes.temperature != null
+              ? "value"
+              : "readonly";
+      const key = JSON.stringify([
+        this._config?.entity,
+        preset?.mode,
+        preset?.entityId,
+        preset?.lowEntityId,
+        preset?.highEntityId,
+        targetMode,
+      ]);
+      if (key !== this._targetKey) {
+        this._targetKey = key;
+        this._resetTargetInteraction();
+      }
       if (this._config?.entity) {
-        this._stateObj = this.hass.states[
-          this._config.entity
-        ] as BtClimateEntity;
+        this._stateObj = stateObj;
         if (this._stateObj) {
           if (
             !this._featureContext ||
@@ -261,47 +338,105 @@ export class BetterThermostatUINormalCard
           ) {
             this._featureContext = { entity_id: this._stateObj.entity_id };
           }
-          // Only override local target values from the HA entity when
-          // the user is not currently dragging the control. This avoids the
-          // UI jumping back to the old value while the user is still
-          // interacting with the slider.
           if (
             !this._isDragging &&
             Date.now() - this._lastInteraction > INTERACTION_HOLDOFF_MS
           ) {
-            // Don't invent setpoints from min/max: integrations may report
-            // null or missing temperatures (e.g. daikin_onecta in
-            // fan_only/dry) — the dial then falls back to a readonly
-            // current-temperature display instead.
-            this._targetTemperature = {
-              value: this._stateObj.attributes.temperature ?? undefined,
-              low: this._stateObj.attributes.target_temp_low ?? undefined,
-              high: this._stateObj.attributes.target_temp_high ?? undefined,
-            };
+            const nextValue = this._getTargetValue();
+            const nextLow = this._getTargetLow();
+            const nextHigh = this._getTargetHigh();
+            if (
+              this._targetTemperature.value !== nextValue ||
+              this._targetTemperature.low !== nextLow ||
+              this._targetTemperature.high !== nextHigh
+            ) {
+              this._targetTemperature = {
+                value: nextValue,
+                low: nextLow,
+                high: nextHigh,
+              };
+            }
           }
         }
       }
     }
   }
 
+  private get _presetTemperature() {
+    const entityId = this._activePresetTarget?.entityId;
+    return entityId ? getPresetTemperature(this.hass, entityId) : undefined;
+  }
+
+  private get _presetRange() {
+    const preset = this._activePresetTarget;
+    if (!preset?.lowEntityId || !preset?.highEntityId) return undefined;
+    const low = getPresetTemperature(this.hass, preset.lowEntityId);
+    const high = getPresetTemperature(this.hass, preset.highEntityId);
+    if (!low || !high) return undefined;
+    return { low, high };
+  }
+
+  private _getTargetValue() {
+    return this._activePresetTarget
+      ? this._presetTemperature?.value
+      : (this._stateObj?.attributes.temperature ?? undefined);
+  }
+
+  private _getTargetLow() {
+    return this._activePresetTarget
+      ? this._presetRange?.low.value
+      : (this._stateObj?.attributes.target_temp_low ?? undefined);
+  }
+
+  private _getTargetHigh() {
+    return this._activePresetTarget
+      ? this._presetRange?.high.value
+      : (this._stateObj?.attributes.target_temp_high ?? undefined);
+  }
+
   private get _step() {
     if (!this._stateObj) return 1;
+    if (this._presetRange) {
+      return Math.min(this._presetRange.low.step, this._presetRange.high.step);
+    }
     return (
+      this._presetTemperature?.step ||
       this._stateObj.attributes.target_temp_step ||
       (this.hass.config.unit_system.temperature === "°F" ? 1 : 0.5)
     );
   }
   private get _min() {
-    return this._stateObj?.attributes.min_temp ?? 0;
+    if (this._presetRange) {
+      return Math.min(this._presetRange.low.min, this._presetRange.high.min);
+    }
+    return (
+      this._presetTemperature?.min ?? this._stateObj?.attributes.min_temp ?? 0
+    );
   }
   private get _max() {
-    return this._stateObj?.attributes.max_temp ?? 100;
+    if (this._presetRange) {
+      return Math.max(this._presetRange.low.max, this._presetRange.high.max);
+    }
+    return (
+      this._presetTemperature?.max ?? this._stateObj?.attributes.max_temp ?? 100
+    );
   }
 
-  // Snap a value to the configured step aligned to min, and clamp to [min, max].
-  // The circular slider can produce values that are step-aligned to 0 but not
-  // to min (e.g. min=44.6, step=0.5 -> 44.5), which HA rejects as out of range.
+  private _snapFor(target: "value" | "low" | "high", value: number): number {
+    if (target === "low" && this._presetRange) {
+      return snapPresetTemperature(this._presetRange.low, value);
+    }
+    if (target === "high" && this._presetRange) {
+      return snapPresetTemperature(this._presetRange.high, value);
+    }
+    return this._snap(value);
+  }
+
   private _snap(value: number): number {
+    const preset = this._presetTemperature;
+    if (preset) {
+      return snapPresetTemperature(preset, value);
+    }
     const min = this._min;
     const max = this._max;
     const step = this._step;
@@ -316,8 +451,48 @@ export class BetterThermostatUINormalCard
     return Math.min(Math.max(snapped, min), max);
   }
 
-  private _callService(type: string) {
+  private _callService(type: "value" | "low" | "high", flushPending = false) {
     if (!this._stateObj) return;
+    const preset = this._activePresetTarget;
+    if (preset) {
+      if (type === "value") {
+        const value = this._targetTemperature.value;
+        if (preset.entityId && value != null) {
+          setPresetTemperature(this.hass, preset.entityId, value);
+        }
+        return;
+      }
+      const targets = new Set<"low" | "high">([type]);
+      if (flushPending) {
+        for (const pending of this._pendingPresetTargets) {
+          targets.add(pending);
+        }
+        this._pendingPresetTargets.clear();
+      }
+      if (
+        targets.has("low") &&
+        preset.lowEntityId &&
+        this._targetTemperature.low != null
+      ) {
+        setPresetTemperature(
+          this.hass,
+          preset.lowEntityId,
+          this._targetTemperature.low,
+        );
+      }
+      if (
+        targets.has("high") &&
+        preset.highEntityId &&
+        this._targetTemperature.high != null
+      ) {
+        setPresetTemperature(
+          this.hass,
+          preset.highEntityId,
+          this._targetTemperature.high,
+        );
+      }
+      return;
+    }
     if (type === "high" || type === "low") {
       this.hass.callService("climate", "set_temperature", {
         entity_id: this._stateObj.entity_id,
@@ -333,15 +508,14 @@ export class BetterThermostatUINormalCard
   }
 
   private _debouncedCallService = simpleDebounce(
-    (target: "value" | "low" | "high") => this._callService(target),
+    (target: "value" | "low" | "high", version: number) => {
+      if (this.isConnected && this._targetVersion === version) {
+        this._callService(target, true);
+      }
+    },
     1000,
   );
 
-  // Re-sync _targetTemperature from the entity once the interaction holdoff
-  // has expired. Without this, an entity echo arriving inside the holdoff
-  // (e.g. BT clamping the requested setpoint) would be dropped for good:
-  // shouldUpdate() filters unrelated hass ticks, so no later update is
-  // guaranteed to re-run the willUpdate sync.
   private _scheduleHoldoffResync() {
     window.clearTimeout(this._holdoffResyncTimer);
     const remaining = Math.max(
@@ -351,22 +525,21 @@ export class BetterThermostatUINormalCard
     this._holdoffResyncTimer = window.setTimeout(() => {
       if (this._isDragging) return;
       if (Date.now() - this._lastInteraction <= INTERACTION_HOLDOFF_MS) {
-        // A newer interaction happened meanwhile — wait for its holdoff.
         this._scheduleHoldoffResync();
         return;
       }
       const attributes = this._stateObj?.attributes;
       if (!attributes) return;
       this._targetTemperature = {
-        value: attributes.temperature ?? undefined,
-        low: attributes.target_temp_low ?? undefined,
-        high: attributes.target_temp_high ?? undefined,
+        value: this._getTargetValue(),
+        low: this._getTargetLow(),
+        high: this._getTargetHigh(),
       };
     }, remaining + 50);
   }
 
   disconnectedCallback() {
-    window.clearTimeout(this._holdoffResyncTimer);
+    this._resetTargetInteraction();
     super.disconnectedCallback();
   }
 
@@ -380,14 +553,56 @@ export class BetterThermostatUINormalCard
     const step = btn.step;
     const defaultValue = target === "high" ? this._max : this._min;
     let temp = this._targetTemperature[target] ?? defaultValue;
-    temp += step;
-    temp = this._snap(temp);
-    if (target === "high" && this._targetTemperature.low != null)
-      temp = Math.max(temp, this._snap(this._targetTemperature.low));
-    if (target === "low" && this._targetTemperature.high != null)
-      temp = Math.min(temp, this._snap(this._targetTemperature.high));
+    const presetRange = this._presetRange;
+    if (presetRange && (target === "low" || target === "high")) {
+      const dir = step >= 0 ? 1 : -1;
+      const range = target === "low" ? presetRange.low : presetRange.high;
+      let next = stepPresetTemperature(range, temp, dir);
+      if (
+        target === "low" &&
+        dir > 0 &&
+        this._targetTemperature.high != null &&
+        temp <= this._targetTemperature.high &&
+        next > this._targetTemperature.high
+      ) {
+        next = clampPresetToBound(
+          range,
+          next,
+          this._targetTemperature.high,
+          "upper",
+        );
+      } else if (
+        target === "high" &&
+        dir < 0 &&
+        this._targetTemperature.low != null &&
+        temp >= this._targetTemperature.low &&
+        next < this._targetTemperature.low
+      ) {
+        next = clampPresetToBound(
+          range,
+          next,
+          this._targetTemperature.low,
+          "lower",
+        );
+      }
+      temp = next;
+      this._pendingPresetTargets.add(target);
+    } else if (target === "value" && this._presetTemperature) {
+      temp = stepPresetTemperature(
+        this._presetTemperature,
+        temp,
+        step >= 0 ? 1 : -1,
+      );
+    } else {
+      temp += step;
+      temp = this._snap(temp);
+      if (target === "high" && this._targetTemperature.low != null)
+        temp = Math.max(temp, this._snap(this._targetTemperature.low));
+      if (target === "low" && this._targetTemperature.high != null)
+        temp = Math.min(temp, this._snap(this._targetTemperature.high));
+    }
     this._targetTemperature = { ...this._targetTemperature, [target]: temp };
-    this._debouncedCallService(target);
+    this._debouncedCallService(target, this._targetVersion);
     this._scheduleHoldoffResync();
   }
 
@@ -397,9 +612,9 @@ export class BetterThermostatUINormalCard
   }
 
   private _valueChanged(ev: CustomEvent<{ value: number }>) {
+    if (!(ev.currentTarget as Element).isConnected) return;
     const value = ev.detail.value;
     if (isNaN(value)) return;
-    // User finished dragging — commit value and stop ignoring hass updates.
     this._isDragging = false;
     this._lastInteraction = Date.now();
     const snapped = this._snap(value);
@@ -408,50 +623,85 @@ export class BetterThermostatUINormalCard
     this._scheduleHoldoffResync();
   }
   private _valueChanging(ev: CustomEvent<{ value: number }>) {
+    if (!(ev.currentTarget as Element).isConnected) return;
     const value = ev.detail.value;
     if (isNaN(value)) return;
-    // User is actively dragging; set flag so willUpdate doesn't reset
-    // _targetTemperature from hass state updates while the user drags.
     this._isDragging = true;
     this._targetTemperature = { ...this._targetTemperature, value };
   }
   private _lowChanged(ev: CustomEvent<{ value: number }>) {
+    if (!(ev.currentTarget as Element).isConnected) return;
     const value = ev.detail.value;
     if (isNaN(value)) return;
     this._isDragging = false;
     this._lastInteraction = Date.now();
-    const snapped = this._snap(value);
+    let snapped = this._snapFor("low", value);
+    if (this._presetRange) {
+      if (
+        this._targetTemperature.high != null &&
+        snapped > this._targetTemperature.high
+      ) {
+        snapped = clampPresetToBound(
+          this._presetRange.low,
+          snapped,
+          this._targetTemperature.high,
+          "upper",
+        );
+      }
+      this._pendingPresetTargets.delete("low");
+    }
     this._targetTemperature = { ...this._targetTemperature, low: snapped };
     this._callService("low");
     this._scheduleHoldoffResync();
   }
   private _lowChanging(ev: CustomEvent<{ value: number }>) {
+    if (!(ev.currentTarget as Element).isConnected) return;
     const value = ev.detail.value;
     if (isNaN(value)) return;
     this._isDragging = true;
     this._targetTemperature = { ...this._targetTemperature, low: value };
   }
   private _highChanged(ev: CustomEvent<{ value: number }>) {
+    if (!(ev.currentTarget as Element).isConnected) return;
     const value = ev.detail.value;
     if (isNaN(value)) return;
     this._isDragging = false;
     this._lastInteraction = Date.now();
-    const snapped = this._snap(value);
+    let snapped = this._snapFor("high", value);
+    if (this._presetRange) {
+      if (
+        this._targetTemperature.low != null &&
+        snapped < this._targetTemperature.low
+      ) {
+        snapped = clampPresetToBound(
+          this._presetRange.high,
+          snapped,
+          this._targetTemperature.low,
+          "lower",
+        );
+      }
+      this._pendingPresetTargets.delete("high");
+    }
     this._targetTemperature = { ...this._targetTemperature, high: snapped };
     this._callService("high");
     this._scheduleHoldoffResync();
   }
   private _highChanging(ev: CustomEvent<{ value: number }>) {
+    if (!(ev.currentTarget as Element).isConnected) return;
     const value = ev.detail.value;
     if (isNaN(value)) return;
     this._isDragging = true;
     this._targetTemperature = { ...this._targetTemperature, high: value };
   }
 
-  // HA core's 3-way guard: the feature bit AND a non-null value. Checking the
-  // local _targetTemperature (not the raw attribute) keeps the dial stable
-  // mid-drag, same as core's ha-state-control-climate-temperature.
   private get _supportsTargetValue() {
+    if (this._activePresetTarget) {
+      return (
+        this._presetRange == null &&
+        this._presetTemperature != null &&
+        this._targetTemperature.value != null
+      );
+    }
     return (
       this._stateObj != null &&
       supportsFeature(
@@ -462,6 +712,13 @@ export class BetterThermostatUINormalCard
     );
   }
   private get _supportsTargetRange() {
+    if (this._activePresetTarget) {
+      return (
+        this._presetRange != null &&
+        this._targetTemperature.low != null &&
+        this._targetTemperature.high != null
+      );
+    }
     return (
       this._stateObj != null &&
       supportsFeature(
@@ -477,118 +734,125 @@ export class BetterThermostatUINormalCard
     if (!this._config || !this._stateObj) return nothing;
     const stateObj = this._stateObj;
     const localize = createChainedLocalize(this.hass);
-    this.preventInteractionOnScroll = Boolean(
-      this._config.prevent_interaction_on_scroll,
-    );
 
-    const windowOpen = isWindowOpen(this.hass, stateObj, this._config);
-    const doorOpen = isDoorOpen(stateObj);
-    const contactOpen = windowOpen || doorOpen;
-    // Show the current temperature as the big number when configured, or when
-    // there is no adjustable setpoint (readonly dial fallback, like HA core's
-    // thermostat card) — the state text is then shown by _renderLabel() only.
+    const opStatus = resolveBtOperationalStatus(
+      this.hass,
+      stateObj,
+      this._config,
+    );
     const showCurrentAsBig =
       stateObj.attributes.current_temperature != null &&
       (this._config.show_current_as_primary ||
         (!this._supportsTargetValue && !this._supportsTargetRange));
 
-    const action = stateObj.attributes.hvac_action;
     const active = stateActive(stateObj);
-
-    const containerSizeClass = this._sizeController.value
-      ? ` ${this._sizeController.value}`
-      : "";
-    let actionColor: string | undefined;
-    if (action && action !== "idle" && action !== "off" && active) {
-      actionColor = climateColor(CLIMATE_HVAC_ACTION_TO_MODE[action] ?? "off");
-    }
-    // The dial follows the same --bt-color-* layer as the mode buttons, so
-    // the `colors:` config and themes recolor both consistently.
-    let stateColor: string | undefined = climateStateColor(stateObj);
-    const preset_mode = stateObj.attributes.preset_mode;
-    if (contactOpen) {
-      actionColor = "var(--info-color)";
-      stateColor = "var(--info-color)";
-    } else if (preset_mode != null && preset_mode !== "none") {
-      const presetColor = climateColor(preset_mode);
-      stateColor = presetColor;
-      actionColor = presetColor;
-    }
-
-    const summer = stateObj.attributes.call_for_heat === false;
-    if (stateObj.state === "off") {
-      // Off dial is genuinely grey — but window/door-open and summer win so
-      // the shine matches the label instead of being clobbered to grey.
-      if (summer && !contactOpen) {
-        stateColor = "var(--bt-color-summer)";
-        actionColor = "var(--bt-color-summer)";
-      } else if (!contactOpen) {
-        stateColor = "var(--bt-color-grey)";
-        actionColor = "var(--bt-color-grey)";
-      }
-    }
+    const showButtons =
+      !this._config.disable_buttons &&
+      (this._supportsTargetValue || this._supportsTargetRange);
+    const hasAlerts = opStatus.alerts.length > 0;
+    const sizeClass = this._sizeController.value;
+    const { stateColor, actionColor } = resolveActiveAccentColors(
+      stateObj,
+      opStatus,
+    );
 
     const lowColor = active ? climateColor("heat") : climateColor("off");
     const highColor = active ? climateColor("cool") : climateColor("off");
-    // Cap the dial to the available container height (like the HA core
-    // thermostat card), so it shrinks instead of being cut off.
     const controlMaxWidth = this._resizeController.value
-      ? `${Math.min(this._resizeController.value, 320)}px`
+      ? `${this._resizeController.value}px`
       : undefined;
     const name = computeEntityName(this.hass, stateObj, this._config.name);
 
     return html`
-      <ha-card style=${styleMap(climateColorOverrides(this._config.colors))}>
+      <ha-card
+        class=${classMap({ "has-fault": opStatus.hasCriticalFault })}
+        style=${styleMap({
+          ...this._colorOverrides,
+          "--action-color": actionColor,
+        })}
+      >
         <p class="title">${name}</p>
         <div class="container">
           <div
-            class="bt-wrapper container${containerSizeClass}"
+            class=${classMap({
+              "bt-wrapper": true,
+              container: true,
+              xs: sizeClass === "xs",
+              sm: sizeClass === "sm",
+              md: sizeClass === "md",
+              lg: sizeClass === "lg",
+              "has-buttons": showButtons,
+              "has-alerts": hasAlerts,
+            })}
             style=${styleMap({
               "--low-color": lowColor,
               "--high-color": highColor,
-              "--state-color": stateColor ?? "var(--primary-text-color)",
-              "--action-color": actionColor ?? "",
+              "--state-color": stateColor,
               maxWidth: controlMaxWidth,
             })}
           >
-            ${this._renderCircularSlider(active)}
+            ${keyed(this._targetVersion, this._renderCircularSlider(active))}
             <div class="info">
-              ${this._renderLabel(windowOpen, doorOpen)}${this._renderPrimary(
-                showCurrentAsBig,
-              )}${this._renderSecondary(
+              ${this._renderAlertsRow(opStatus.alerts)}${this._renderLabel(
+                opStatus,
+              )}${this._renderPrimary(showCurrentAsBig)}${this._renderSecondary(
                 showCurrentAsBig,
               )}${this._renderHumidity()}
             </div>
-            ${!this._config.disable_buttons &&
-            (this._supportsTargetValue || this._supportsTargetRange)
-              ? this._renderButtons(
-                  this._supportsTargetRange ? this._selectTarget : "value",
-                )
-              : nothing}
+            ${
+              showButtons
+                ? this._renderButtons(
+                    this._supportsTargetRange ? this._selectTarget : "value",
+                  )
+                : nothing
+            }
           </div>
         </div>
-        ${!this._config.disable_menu
-          ? html`<ha-icon-button
-              class="more-info"
-              .label=${localize("ui.panel.lovelace.cards.show_more_info")}
-              .path=${mdiDotsVertical}
-              @click=${(e: Event) => {
-                e.stopPropagation();
-                this._handleMoreInfo();
-              }}
-              tabindex="0"
-            ></ha-icon-button>`
-          : nothing}
+        ${
+          !this._config.disable_menu
+            ? html`<ha-icon-button
+                class="more-info"
+                .label=${localize("ui.panel.lovelace.cards.show_more_info")}
+                .path=${mdiDotsVertical}
+                @click=${this._onMoreInfoClick}
+                tabindex="0"
+              ></ha-icon-button>`
+            : nothing
+        }
         ${this._renderActionsSection()}
       </ha-card>
     `;
   }
 
-  // Three slider variants, mirroring HA core: dual range, single setpoint,
-  // and a readonly current-temperature dial when the entity has no
-  // adjustable target (fan_only/dry, or a transient null setpoint).
+  private _renderAlertsRow(alerts: BtAlertItem[]) {
+    if (alerts.length === 0) return nothing;
+    return html`<div class="bt-alerts-row">
+      ${alerts.map(
+        (alert) => html`
+          <button
+            type="button"
+            class=${classMap({
+              "bt-alert-chip": true,
+              "bt-alert-chip--error": alert.severity === "error",
+              "bt-alert-chip--warning": alert.severity === "warning",
+              "bt-alert-chip--fault":
+                alert.kind === "anomaly" && alert.severity === "error",
+            })}
+            title=${alert.tooltip}
+            aria-label=${alert.tooltip}
+            .entityId=${alert.targetEntityId}
+            @click=${this._onAlertChipClick}
+          >
+            <ha-svg-icon .path=${alert.iconPath}></ha-svg-icon>
+          </button>
+        `,
+      )}
+    </div>`;
+  }
+
   private _renderCircularSlider(active: boolean) {
     const stateObj = this._stateObj!;
+    const preset = this._presetTemperature;
     let sliderMode =
       SLIDER_MODES[(stateObj.state as HvacMode) || "off"] || "full";
     if (
@@ -604,18 +868,24 @@ export class BetterThermostatUINormalCard
     }
 
     if (this._supportsTargetRange) {
+      const presetRange = this._presetRange;
       return html`
         <ha-control-circular-slider
           .preventInteractionOnScroll=${this.preventInteractionOnScroll}
           .inactive=${!active}
           dual
+          title=${
+            presetRange
+              ? `${presetRange.low.name} / ${presetRange.high.name}`
+              : ""
+          }
           .low=${this._targetTemperature.low}
           .high=${this._targetTemperature.high}
           .min=${this._min}
           .max=${this._max}
           .step=${this._step}
           .current=${stateObj.attributes.current_temperature}
-		  .disabled=${this._config!.disable_slider}
+          .disabled=${this._config!.disable_slider}
           @low-changed=${this._lowChanged}
           @low-changing=${this._lowChanging}
           @high-changed=${this._highChanged}
@@ -629,13 +899,14 @@ export class BetterThermostatUINormalCard
         <ha-control-circular-slider
           .preventInteractionOnScroll=${this.preventInteractionOnScroll}
           .inactive=${!active}
-          .mode=${sliderMode}
+          .mode=${preset ? "full" : sliderMode}
+          title=${preset?.name ?? ""}
           .value=${this._targetTemperature.value}
           .min=${this._min}
           .max=${this._max}
           .step=${this._step}
           .current=${stateObj.attributes.current_temperature}
-		  .disabled=${this._config!.disable_slider}
+          .disabled=${this._config!.disable_slider}
           @value-changed=${this._valueChanged}
           @value-changing=${this._valueChanging}
         >
@@ -658,13 +929,25 @@ export class BetterThermostatUINormalCard
     `;
   }
 
-  private _renderTarget(temperature: number, big = false, hideUnit = false) {
+  private _renderTarget(
+    temperature: number,
+    big = false,
+    hideUnit = false,
+    target: "value" | "low" | "high" = "value",
+  ) {
     const digits = this._step.toString().split(".")?.[1]?.length ?? 0;
-    const formatOptions: Intl.NumberFormatOptions = {
-      maximumFractionDigits: digits,
-      minimumFractionDigits: digits,
-    };
-    const unit = hideUnit ? "" : this.hass.config.unit_system.temperature;
+    const preset =
+      target === "low"
+        ? this._presetRange?.low
+        : target === "high"
+          ? this._presetRange?.high
+          : this._presetTemperature;
+    const formatOptions = preset
+      ? presetTemperatureFormatOptions(temperature, preset.step)
+      : { maximumFractionDigits: digits, minimumFractionDigits: digits };
+    const unit = hideUnit
+      ? ""
+      : (preset?.unit ?? this.hass.config.unit_system.temperature);
     const formatted = formatNumber(
       temperature,
       this.hass.locale,
@@ -674,7 +957,7 @@ export class BetterThermostatUINormalCard
       return html`
         <ha-big-number
           .value=${temperature}
-          .unit=${this.hass.config.unit_system.temperature}
+          .unit=${unit}
           .hass=${this.hass}
           .formatOptions=${formatOptions}
         ></ha-big-number>
@@ -701,106 +984,103 @@ export class BetterThermostatUINormalCard
     if (!formatted) {
       formatted = `${temperature} ${this.hass.config.unit_system.temperature}`;
     }
-    return html`
-      ${formatted}
-    `;
+    return html`${formatted}`;
   }
 
-  private _renderLabel(windowOpen: boolean, doorOpen: boolean) {
+  private _renderLabel(opStatus: BtOperationalStatus) {
     const stateObj = this._stateObj!;
-    const lowBatteryEntity = getLowBattery(stateObj, this._config);
-    const errorEntityId = getErrorEntityId(stateObj, this._config);
-    const degradedMode = isDegraded(stateObj, this._config);
-
-    const warningIcons = html`
-      ${degradedMode
-        ? html`
-            <span
-              class="warning degraded-label label"
-              title="Degraded Mode"
-              style="color: var(--warning-color, #ffc107); cursor: pointer; pointer-events: auto; display: inline-flex !important;"
-              @click=${(ev: Event) => {
-                ev.stopPropagation();
-                this._openMoreInfo(ev, stateObj.entity_id);
-              }}
-            >
-              <ha-svg-icon .path=${mdiAlert}></ha-svg-icon>
-            </span>
-          `
-        : nothing}
-      ${errorEntityId
-        ? html`
-            <span
-              class="warning error-label label"
-              title="Connection Lost"
-              style="color: var(--error-color, #f44336); cursor: pointer; pointer-events: auto; display: inline-flex !important;"
-              @click=${(ev: Event) => {
-                ev.stopPropagation();
-                this._openMoreInfo(ev, errorEntityId!);
-              }}
-            >
-              <ha-svg-icon .path=${mdiWifiStrengthOffOutline}></ha-svg-icon>
-            </span>
-          `
-        : nothing}
-      ${lowBatteryEntity
-        ? html`
-            <span
-              class="warning batteries-label label"
-              title="Low Battery"
-              style="color: var(--error-color, #f44336); cursor: pointer; pointer-events: auto; display: inline-flex !important;"
-              @click=${(ev: Event) => {
-                ev.stopPropagation();
-                this._openMoreInfo(ev, lowBatteryEntity!.name);
-              }}
-            >
-              <ha-svg-icon .path=${mdiBatteryAlert}></ha-svg-icon>
-            </span>
-          `
-        : nothing}
-    `;
-
-    const summer = stateObj.attributes.call_for_heat === false;
 
     if (stateObj.state === UNAVAILABLE) {
       return html`<div class="label-container">
-        ${warningIcons}
         <p class="label hvac_action">
           ${this.hass.formatEntityState(stateObj)}
         </p>
       </div>`;
     }
-    if (windowOpen || doorOpen) {
-      return html`<div class="label-container">
-        ${warningIcons}
-        <p class="label window-label">
-          <ha-svg-icon
-            .path=${windowOpen ? mdiWindowOpenVariant : mdiDoorOpen}
-          ></ha-svg-icon>
-        </p>
-      </div>`;
+
+    switch (opStatus.kind) {
+      case "fault":
+        return html`<div class="label-container">
+          <p class="label fault-label" title=${opStatus.statusLabel ?? ""}>
+            ${opStatus.statusLabel}
+          </p>
+        </div>`;
+      case "airing_finished":
+        return html`<div class="label-container">
+          <p
+            class="label status-icon-label"
+            style="--status-color: var(--warning-color, #ffa600)"
+            title=${opStatus.statusLabel ?? ""}
+          >
+            <ha-svg-icon .path=${mdiWindowShutterAlert}></ha-svg-icon>
+          </p>
+        </div>`;
+      case "window_open":
+      case "door_open":
+        return html`<div class="label-container">
+          <p class="label window-label" title=${opStatus.statusLabel ?? ""}>
+            <ha-svg-icon
+              .path=${
+                opStatus.kind === "window_open"
+                  ? mdiWindowOpenVariant
+                  : mdiDoorOpen
+              }
+            ></ha-svg-icon>
+          </p>
+        </div>`;
+      case "suspected_window":
+        return html`<div class="label-container">
+          <p
+            class="label status-pill-label"
+            style="--status-color: var(--warning-color, #ffa600)"
+            title=${opStatus.statusLabel ?? ""}
+          >
+            ${opStatus.statusLabel}
+          </p>
+        </div>`;
+      case "valve_maintenance":
+        return html`<div class="label-container">
+          <p
+            class="label status-pill-label"
+            style="--status-color: var(--info-color)"
+            title=${opStatus.statusLabel ?? ""}
+          >
+            <ha-svg-icon .path=${mdiValve}></ha-svg-icon>
+            <span>${opStatus.statusLabel}</span>
+          </p>
+        </div>`;
+      case "devices_released":
+        return html`<div class="label-container">
+          <p
+            class="label status-pill-label"
+            style="--status-color: var(--warning-color, #ffa600)"
+            title=${opStatus.statusLabel ?? ""}
+          >
+            <ha-svg-icon .path=${mdiHandBackRight}></ha-svg-icon>
+            <span>${opStatus.statusLabel}</span>
+          </p>
+        </div>`;
+      case "summer":
+        return html`<div class="label-container">
+          <p class="label summer-label" title=${opStatus.statusLabel ?? ""}>
+            <ha-svg-icon .path=${mdiWhiteBalanceSunny}></ha-svg-icon>
+          </p>
+        </div>`;
+      default:
+        break;
     }
-    if (summer) {
-      return html`<div class="label-container">
-        ${warningIcons}
-        <p class="label summer-label">
-          <ha-svg-icon .path=${mdiWhiteBalanceSunny}></ha-svg-icon>
-        </p>
-      </div>`;
-    }
+
     if (
       stateObj.attributes.hvac_action &&
       stateObj.attributes.hvac_action !== "off"
     ) {
       return html`<div class="label-container">
-        ${warningIcons}
         <p class="label hvac_action">
           ${this.hass.formatEntityAttributeValue(stateObj, "hvac_action")}
         </p>
       </div>`;
     }
     return html`<div class="label-container">
-      ${warningIcons}
       <p class="label hvac_action">${this.hass.formatEntityState(stateObj)}</p>
     </div>`;
   }
@@ -824,7 +1104,12 @@ export class BetterThermostatUINormalCard
             selected: this._selectTarget === "low",
           })}"
         >
-          ${this._renderTarget(this._targetTemperature.low!, true)}</button
+          ${this._renderTarget(
+            this._targetTemperature.low!,
+            true,
+            false,
+            "low",
+          )}</button
         ><button
           @click=${this._handleSelect}
           .target=${"high"}
@@ -832,12 +1117,15 @@ export class BetterThermostatUINormalCard
             selected: this._selectTarget === "high",
           })}"
         >
-          ${this._renderTarget(this._targetTemperature.high!, true)}
+          ${this._renderTarget(
+            this._targetTemperature.high!,
+            true,
+            false,
+            "high",
+          )}
         </button>
       </div>`;
     }
-    // No setpoint and no current temperature: _renderLabel() already shows
-    // the state text — don't duplicate it here.
     return nothing;
   }
 
@@ -845,15 +1133,14 @@ export class BetterThermostatUINormalCard
     const stateObj = this._stateObj!;
     const config = this._config!;
     const currentTemp = stateObj.attributes.current_temperature;
-    if (config.show_secondary === false) return html`<p class="label secondary"></p>`;
+    if (config.show_secondary === false)
+      return html`<p class="label secondary"></p>`;
     if (currentTemp != null && !showCurrentAsBig) {
       return html`<p class="label secondary">
         <ha-svg-icon .path=${mdiThermometer}></ha-svg-icon>
         ${this._renderCurrent(currentTemp)}
       </p>`;
     }
-    // Show the setpoint small only when the current temperature actually
-    // occupies the big slot — otherwise _renderPrimary is already showing it.
     if (this._supportsTargetValue && showCurrentAsBig) {
       return html`<p class="label secondary">
         <ha-svg-icon .path=${mdiThermostat}></ha-svg-icon>${this._renderTarget(
@@ -871,7 +1158,12 @@ export class BetterThermostatUINormalCard
             selected: this._selectTarget === "low",
           })}"
         >
-          ${this._renderTarget(this._targetTemperature.low!, false, true)}</button
+          ${this._renderTarget(
+            this._targetTemperature.low!,
+            false,
+            true,
+            "low",
+          )}</button
         ><span>·</span
         ><button
           @click=${this._handleSelect}
@@ -880,7 +1172,12 @@ export class BetterThermostatUINormalCard
             selected: this._selectTarget === "high",
           })}"
         >
-          ${this._renderTarget(this._targetTemperature.high!, false, true)}
+          ${this._renderTarget(
+            this._targetTemperature.high!,
+            false,
+            true,
+            "high",
+          )}
         </button>
       </p>`;
     }
@@ -898,7 +1195,7 @@ export class BetterThermostatUINormalCard
     return html`
       <p class="label secondary humidity">
         <ha-svg-icon .path=${mdiWaterPercent}></ha-svg-icon>
-        ${humidityDisplay}&nbsp;
+        <span>${humidityDisplay}</span>
       </p>
     `;
   }
@@ -925,20 +1222,13 @@ export class BetterThermostatUINormalCard
   private _renderActionsSection() {
     const stateObj = this._stateObj!;
     const config = this._config!;
-    const iconStyle: StyleInfo = {
-      "--icon-color": "var(--bt-color-grey)",
-      "--bg-color": alphaColor("var(--bt-color-grey)", 0.2),
-    };
 
-    const rawHvacModes: string[] = Array.isArray(stateObj.attributes.hvac_modes)
-      ? stateObj.attributes.hvac_modes
-      : ["off", "heat", "cool"];
-    // Always render the "off" mode last in the button row, regardless of the
-    // order the integration reports hvac_modes in.
-    const hvacModes: string[] = [
-      ...rawHvacModes.filter((mode) => mode !== "off"),
-      ...(rawHvacModes.includes("off") ? ["off"] : []),
-    ];
+    const rawModes = orderHvacModes(stateObj.attributes.hvac_modes, [
+      "heat",
+      "cool",
+      "off",
+    ]);
+    const hvacModes = orderHvacModes(filterModes(rawModes, config.hvac_modes));
     const presetsIndex = Math.max(hvacModes.length - 1, 0);
     const buttonModes: string[] = config.disable_presets
       ? hvacModes
@@ -948,13 +1238,11 @@ export class BetterThermostatUINormalCard
           ...hvacModes.slice(presetsIndex),
         ];
 
-    // disable_all_buttons hides the whole row, except the presets button
-    // as long as presets aren't disabled themselves.
-    const hasPresets =
-      (
-        stateObj.attributes.preset_modes?.filter((p: string) => p !== "none") ??
-        []
-      ).length > 0;
+    const presetModes = (stateObj.attributes.preset_modes ?? []).filter(
+      (p: string) => p !== "none",
+    );
+    const activePreset = stateObj.attributes.preset_mode;
+    const hasPresets = presetModes.length > 0;
     const presetOnly =
       !!config.disable_all_buttons && !config.disable_presets && hasPresets;
     const showActions = !config.disable_all_buttons || presetOnly;
@@ -968,46 +1256,58 @@ export class BetterThermostatUINormalCard
             open: this._presetOverlay.open,
           })}
         >
-          ${(stateObj.attributes.preset_modes ?? [])
-            .filter((mode: string) => mode !== "none")
-            .map(
-              (mode: string) => html`
+          ${presetModes.map((mode: string, index: number) => {
+            const isSelected = activePreset === mode;
+            const color = isSelected
+              ? climateColor(mode)
+              : "var(--bt-color-grey)";
+            const presetLabel =
+              this.hass.formatEntityAttributeValue(
+                stateObj,
+                "preset_mode",
+                mode,
+              ) || mode;
+            return html`
               <mushroom-button
-                style=${styleMap(iconStyle)}
+                style=${styleMap({
+                  "--bt-i": String(index),
+                  "--icon-color": color,
+                  "--bg-color": alphaColor(color, 0.2),
+                })}
+                title=${presetLabel}
+                aria-label=${presetLabel}
                 .mode=${mode}
                 .disabled=${!isAvailable(stateObj)}
-                @click=${this.triggerModeChange.bind(this, mode)}
-                @longpress=${(e: Event) => {
-                  e.stopPropagation();
-                  this._presetOverlay.setOpen(true);
-                }}
+                @click=${this._onModeButtonClick}
               >
                 <ha-icon .icon=${getHvacModeIcon(mode)}></ha-icon>
               </mushroom-button>
-            `,
-          )}
+            `;
+          })}
         </div>
 
-        ${presetOnly
-          ? html`
-              <mushroom-button-group .fill=${true} ?rtl=${false}>
-                ${this.renderModeButton("presets")}
-              </mushroom-button-group>
-            `
-          : config.features?.length
+        ${
+          presetOnly
             ? html`
-                <cts-hui-card-features
-                  .hass=${this.hass}
-                  .context=${this._featureContext}
-                  .features=${config.features}
-                  color=${climateStateColor(stateObj)}
-                ></cts-hui-card-features>
-              `
-            : html`
                 <mushroom-button-group .fill=${true} ?rtl=${false}>
-                  ${buttonModes.map((mode) => this.renderModeButton(mode))}
+                  ${this.renderModeButton("presets")}
                 </mushroom-button-group>
-              `}
+              `
+            : config.features?.length
+              ? html`
+                  <cts-hui-card-features
+                    .hass=${this.hass}
+                    .context=${this._featureContext}
+                    .features=${config.features}
+                    color=${climateStateColor(stateObj)}
+                  ></cts-hui-card-features>
+                `
+              : html`
+                  <mushroom-button-group .fill=${true} ?rtl=${false}>
+                    ${buttonModes.map((mode) => this.renderModeButton(mode))}
+                  </mushroom-button-group>
+                `
+        }
       </div>
     `;
   }
@@ -1033,29 +1333,35 @@ export class BetterThermostatUINormalCard
       ) || []) as HvacMode[];
 
       if (presets.length === 1) {
+        const label =
+          this.hass.formatEntityAttributeValue(
+            this._stateObj,
+            "preset_mode",
+            presets[0],
+          ) || presets[0];
         return html`
           <mushroom-button
             style=${styleMap(iconStyle)}
-            .mode=${selectedMode}
-            @click=${this.triggerModeChange.bind(this, presets[0])}
-            @longpress=${(e: Event) => {
-              e.stopPropagation();
-              this._presetOverlay.setOpen(true);
-            }}
+            title=${label}
+            aria-label=${label}
+            .mode=${presets[0]}
+            .disabled=${!isAvailable(this._stateObj)}
+            @click=${this._onModeButtonClick}
           >
             <ha-icon .icon=${getHvacModeIcon(presets[0] as HvacMode)}></ha-icon>
           </mushroom-button>
         `;
       } else if (presets.length > 1) {
+        const label =
+          this.hass.localize("ui.card.climate.preset_mode") || "Presets";
         return html`
           <mushroom-button
             style=${styleMap(iconStyle)}
+            title=${label}
+            aria-label=${label}
             .mode=${selectedMode}
             .disabled=${!isAvailable(this._stateObj)}
-            @click=${(e: Event) => {
-              e.stopPropagation();
-              this._presetOverlay.setOpen(true);
-            }}
+            @click=${this._onPresetOverlayOpen}
           >
             <ha-icon .icon=${icon}></ha-icon>
           </mushroom-button>
@@ -1066,18 +1372,21 @@ export class BetterThermostatUINormalCard
     }
 
     const iconStyle: StyleInfo = {};
-    const color = mode === "off" ? "var(--bt-color-grey)" : climateColor(mode);
+    const color = climateColor(mode);
     if (mode === this._stateObj.state) {
       iconStyle["--icon-color"] = color;
       iconStyle["--bg-color"] = alphaColor(color, 0.2);
     }
+    const label = this.hass.formatEntityState(this._stateObj, mode) || mode;
 
     return html`
       <mushroom-button
         style=${styleMap(iconStyle)}
+        title=${label}
+        aria-label=${label}
         .mode=${mode}
         .disabled=${!isAvailable(this._stateObj)}
-        @click=${this.triggerModeChange.bind(this, mode)}
+        @click=${this._onModeButtonClick}
       >
         <ha-icon .icon=${getHvacModeIcon(mode as HvacMode)}></ha-icon>
       </mushroom-button>
@@ -1091,15 +1400,6 @@ export class BetterThermostatUINormalCard
     }
   }
 
-  private _openMoreInfo(ev: Event, entityId: string) {
-    ev.stopPropagation();
-    ev.preventDefault();
-    if (!entityId) return;
-    fireEvent(this, "hass-more-info", {
-      entityId,
-    });
-  }
-
   static get styles(): CSSResultGroup {
     return [
       super.styles,
@@ -1107,6 +1407,7 @@ export class BetterThermostatUINormalCard
       climateColorDefaultStyles,
       presetOverlayStyle,
       btAnimationsStyle,
+      btAlertsStyle,
       ShadowStyles,
     ];
   }

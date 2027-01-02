@@ -67,6 +67,17 @@ describe("computeEntityName", () => {
     );
   });
 
+  it("treats an empty configured name as unset on HA 2026.4", () => {
+    const formatEntityName = mock(
+      (_state: HassEntity, name?: string) => name ?? "Living Room",
+    );
+    const hass = makeHass({ formatEntityName });
+    const stateObj = makeState("Fallback Friendly");
+
+    expect(computeEntityName(hass, stateObj, "")).toBe("Living Room");
+    expect(formatEntityName).toHaveBeenCalledWith(stateObj);
+  });
+
   it("falls back to friendly_name on HA older than 2026.4", () => {
     const formatEntityName = mock(() => "Should Not Call");
     const hass = makeHass({

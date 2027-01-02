@@ -1,3 +1,5 @@
+import { mdiAlert, mdiWhiteBalanceSunny, mdiWindowOpenVariant } from "@mdi/js";
+import { getActivePresetTarget } from "../shared/preset-temperature";
 import {
   css,
   CSSResultGroup,
@@ -8,12 +10,14 @@ import {
 } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
+import { keyed } from "lit/directives/keyed.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { StyleInfo } from "lit/directives/style-map.js";
 import {
   actionHandler,
   ActionHandlerEvent,
   computeRTL,
+  fireEvent,
   handleAction,
   hasAction,
   HomeAssistant,
@@ -35,7 +39,11 @@ import "./controls/climate-hvac-modes-control";
 import { isHvacModesVisible } from "./controls/climate-hvac-modes-control";
 import "./controls/climate-temperature-control";
 import { isTemperatureControlVisible } from "./controls/climate-temperature-control";
-import { BtClimateEntity, setClimateMode } from "../shared/climate";
+import {
+  BtClimateEntity,
+  orderHvacModes,
+  setClimateMode,
+} from "../shared/climate";
 import {
   climateActionColor,
   climateColor,
@@ -43,20 +51,15 @@ import {
   climateColorOverrides,
   getHvacActionIcon,
   getHvacModeIcon,
+  resolveActiveAccentColors,
 } from "../shared/climate-colors";
 import { alphaColor } from "../shared/color";
+import { findBtStubEntity } from "../shared/bt";
 import {
-  findBtStubEntity,
-  isDoorOpen,
-  isWindowOpen,
-} from "../shared/bt";
-import {
-  getErrorEntityId,
-  getLowBattery,
-  isDegraded,
-  LowBatteryEntity,
+  BtAlertItem,
+  BtOperationalStatus,
+  resolveBtOperationalStatus,
 } from "../shared/bt-status";
-import { localize } from "../shared/localize";
 import { shouldUpdateForHass } from "../shared/has-changed";
 import {
   PresetOverlayController,
@@ -64,7 +67,12 @@ import {
 } from "../shared/preset-overlay";
 import { computeEntityName } from "../shared/entity-name";
 import { formatMiniStateDisplay } from "./state-display";
-import { btStateColorsStyle, btAnimationsStyle } from "../shared/styles";
+import {
+  btAlertsStyle,
+  btAnimationsStyle,
+  btStateColorsStyle,
+} from "../shared/styles";
+import { filterModes } from "../normal/features/types";
 
 type ClimateCardControl = "temperature_control" | "hvac_mode_control";
 
@@ -101,7 +109,19 @@ export class BetterThermostatUISmallCard
   }
 
   @state() private _activeControl?: ClimateCardControl;
+  private _colorOverrides: Record<string, string> = {};
   private _presetOverlay = new PresetOverlayController(this);
+
+  private get _hvacModes(): HvacMode[] {
+    if (!this._stateObj) return [];
+    const ordered = orderHvacModes(
+      filterModes(
+        this._stateObj.attributes.hvac_modes,
+        this._config?.hvac_modes,
+      ),
+    );
+    return ordered as HvacMode[];
+  }
 
   private get _controls(): ClimateCardControl[] {
     if (!this._config || !this._stateObj) return [];
@@ -109,12 +129,13 @@ export class BetterThermostatUISmallCard
     const stateObj = this._stateObj;
     const controls: ClimateCardControl[] = [];
     if (
-      isTemperatureControlVisible(stateObj) &&
+      !this._config.disable_buttons &&
+      (this._activePresetTarget || isTemperatureControlVisible(stateObj)) &&
       this._config.show_temperature_control
     ) {
       controls.push("temperature_control");
     }
-    if (isHvacModesVisible(stateObj, ["heat", "off"])) {
+    if (isHvacModesVisible(stateObj, this._hvacModes)) {
       controls.push("hvac_mode_control");
     }
     return controls;
@@ -124,10 +145,34 @@ export class BetterThermostatUISmallCard
     return this._controls.length > 0;
   }
 
-  _onControlTap(ctrl: ClimateCardControl, e: Event): void {
+  private _onControlTap(ctrl: ClimateCardControl, e: Event): void {
     e.stopPropagation();
     this._activeControl = ctrl;
   }
+
+  private _onAlertClick = (ev: Event) => {
+    ev.stopPropagation();
+    ev.preventDefault();
+    const entityId = (ev.currentTarget as HTMLElement & { entityId?: string })
+      .entityId;
+    if (!entityId) return;
+    fireEvent(this, "hass-more-info", { entityId });
+  };
+
+  private _onPresetAction = (e: ActionHandlerEvent) => {
+    e.stopPropagation();
+    const mode = (e.currentTarget as HTMLElement & { mode?: string }).mode;
+    if (e.detail.action === "hold") {
+      this._presetOverlay.setOpen(true);
+    } else if (e.detail.action === "tap" && mode) {
+      this.triggerModeChange(mode);
+    }
+  };
+
+  private _onOpenPresetOverlayAction = (e: ActionHandlerEvent) => {
+    e.stopPropagation();
+    this._presetOverlay.setOpen(true);
+  };
 
   setConfig(config: BetterThermostatUISmallCardConfig): void {
     super.setConfig({
@@ -139,25 +184,35 @@ export class BetterThermostatUISmallCard
       },
       ...config,
     });
+    this._colorOverrides = climateColorOverrides(this._config?.colors);
     this.updateActiveControl();
   }
 
-  protected updated(changedProperties: PropertyValues) {
-    super.updated(changedProperties);
-    if (this.hass && changedProperties.has("hass")) {
+  protected willUpdate(changedProperties: PropertyValues) {
+    super.willUpdate(changedProperties);
+    if (
+      this.hass &&
+      (changedProperties.has("hass") || changedProperties.has("_config"))
+    ) {
       this.updateActiveControl();
     }
   }
 
-  // hass is replaced on every state tick of ANY entity — only re-render for
-  // changes the card actually displays.
+  private get _activePresetTarget() {
+    return getActivePresetTarget(this.hass, this._config?.entity, this._config);
+  }
+
   protected shouldUpdate(changed: PropertyValues): boolean {
     if (changed.size === 1 && changed.has("hass")) {
       const oldHass = changed.get("hass") as HomeAssistant | undefined;
+      const preset = this._activePresetTarget;
       return shouldUpdateForHass(oldHass, this.hass!, [
         this._config?.entity,
         this._config?.window_sensor,
         this._config?.humidity_sensor,
+        preset?.entityId,
+        preset?.lowEntityId,
+        preset?.highEntityId,
       ]);
     }
     return true;
@@ -187,17 +242,24 @@ export class BetterThermostatUISmallCard
       return this.renderNotFound(this._config);
     }
 
+    const opStatus = resolveBtOperationalStatus(
+      this.hass,
+      stateObj,
+      this._config,
+    );
     const name = computeEntityName(this.hass, stateObj, this._config.name);
     const icon = this._config.icon;
-    const appearance = computeAppearance(this._config);
+    const baseAppearance = computeAppearance(this._config);
+    const appearance =
+      this._config.show_secondary === false
+        ? { ...baseAppearance, secondary_info: "none" as const }
+        : baseAppearance;
     const picture = computeEntityPicture(stateObj, appearance.icon_type);
-    const window = isWindowOpen(this.hass, stateObj, this._config);
-    const door = isDoorOpen(stateObj);
-    const summer = stateObj.attributes.call_for_heat === false;
     const stateDisplay = formatMiniStateDisplay(
       this.hass,
       stateObj,
       this._config,
+      opStatus,
     );
     const rtl = computeRTL(this.hass);
 
@@ -206,87 +268,98 @@ export class BetterThermostatUISmallCard
       (!this._config.collapsible_controls || isActive(stateObj)) &&
       this._controls.length;
 
-    // Whenever the controls row is not shown (disable_all_buttons, or the
-    // entity offers no matching controls), presets must still be reachable —
-    // like on the normal card — as long as they aren't disabled themselves
-    // and the controls aren't collapsed.
-    const hasPresets =
-      (
-        stateObj.attributes.preset_modes?.filter((p: string) => p !== "none") ??
-        []
-      ).length > 0;
+    const presetModes = (stateObj.attributes.preset_modes ?? []).filter(
+      (p: string) => p !== "none",
+    );
+    const activePreset = stateObj.attributes.preset_mode;
+    const hasPresets = presetModes.length > 0;
     const isPresetOnlyVisible =
       !isControlVisible &&
       !this._config.disable_presets &&
       hasPresets &&
       (!this._config.collapsible_controls || isActive(stateObj));
 
-    const hvac_action = stateObj.attributes.hvac_action || "off";
-
-    const actionStyle: StyleInfo = {};
-    actionStyle["--action-color"] = alphaColor(
-      climateActionColor(hvac_action),
-      0.6,
+    const { stateColor, actionColor } = resolveActiveAccentColors(
+      stateObj,
+      opStatus,
     );
+    const hasCustomOffColor = Boolean(this._config.colors?.off);
+    const isPlainOff =
+      opStatus.kind === "normal" &&
+      stateObj.state === "off" &&
+      !hasCustomOffColor;
 
-    const preset = this._stateObj.attributes.preset_mode;
-    if (preset !== undefined && preset !== "none") {
-      const presetColor = climateColor(preset);
-      actionStyle["--action-color"] = alphaColor(presetColor, 0.6);
-      // Recolor the heat-styled temperature input to the active preset
-      // (replaces the old --rgb-state-climate-heat triplet reassignment).
-      actionStyle["--bt-color-heat"] = presetColor;
-    }
-
-    if (window || door) {
-      actionStyle["--action-color"] = `var(--info-color)`;
-    } else if (summer) {
-      actionStyle["--action-color"] = `var(--bt-color-summer)`;
-    } else if (hvac_action === "off") {
-      actionStyle["--action-color"] = `rgba(0, 0, 0, 0)`;
-    }
-    const iconStyle: StyleInfo = {
-      "--icon-color": "var(--bt-color-grey)",
-      "--bg-color": alphaColor("var(--bt-color-grey)", 0.2),
+    const actionStyle: StyleInfo = {
+      "--action-color": isPlainOff
+        ? "rgba(0, 0, 0, 0)"
+        : alphaColor(actionColor, 0.55),
     };
+    if (
+      opStatus.kind === "normal" &&
+      activePreset !== undefined &&
+      activePreset !== "none"
+    ) {
+      actionStyle["--bt-color-heat"] = climateColor(activePreset);
+    } else if (opStatus.kind === "fault") {
+      actionStyle["--bt-color-heat"] = "var(--bt-color-anomaly)";
+    }
+
+    const secondaryAlerts = isAvailable(stateObj)
+      ? opStatus.alerts.slice(1)
+      : [];
+
     return html`
       <ha-card
-        class=${classMap({ "fill-container": appearance.fill_container })}
+        class=${classMap({
+          "fill-container": appearance.fill_container,
+          "has-fault": opStatus.hasCriticalFault,
+        })}
         style=${styleMap({
-          ...climateColorOverrides(this._config.colors),
+          ...this._colorOverrides,
           ...actionStyle,
         })}
       >
         <mushroom-card .appearance=${appearance} ?rtl=${rtl}>
-          <mushroom-state-item
-            ?rtl=${rtl}
-            .appearance=${appearance}
-            @action=${this._handleAction}
-            .actionHandler=${actionHandler({
-              hasHold: hasAction(this._config.hold_action),
-              hasDoubleClick: hasAction(this._config.double_tap_action),
-            })}
-          >
-            ${picture
-              ? this.renderPicture(picture)
-              : this.renderIcon(stateObj, icon)}
-            ${this.renderBadge(stateObj)}
-            ${this.renderStateInfo(stateObj, appearance, name, stateDisplay)}
-          </mushroom-state-item>
-          ${isControlVisible
-            ? html`
-                <div class="actions" ?rtl=${rtl}>
-                  ${this.renderActiveControl(stateObj)}
-                  ${this.renderOtherControls()}
-                </div>
-              `
-            : isPresetOnlyVisible
+          <div class="bt-mini-header" ?rtl=${rtl}>
+            <mushroom-state-item
+              ?rtl=${rtl}
+              .appearance=${appearance}
+              @action=${this._handleAction}
+              .actionHandler=${actionHandler({
+                hasHold: hasAction(this._config.hold_action),
+                hasDoubleClick: hasAction(this._config.double_tap_action),
+              })}
+            >
+              ${
+                picture
+                  ? this.renderPicture(picture)
+                  : this.renderIcon(stateObj, stateColor, icon)
+              }
+              ${this.renderBadge(stateObj, opStatus)}
+              ${this.renderStateInfo(stateObj, appearance, name, stateDisplay)}
+            </mushroom-state-item>
+            ${
+              secondaryAlerts.length > 0
+                ? this._renderSecondaryAlerts(secondaryAlerts)
+                : nothing
+            }
+          </div>
+          ${
+            isControlVisible
               ? html`
                   <div class="actions" ?rtl=${rtl}>
-                    ${this.renderPresetFeature(stateObj)}
+                    ${this.renderActiveControl(stateObj)}
+                    ${this.renderOtherControls()}
                   </div>
                 `
-              : nothing}
+              : isPresetOnlyVisible
+                ? html`
+                    <div class="actions" ?rtl=${rtl}>
+                      ${this.renderPresetFeature(stateObj)}
+                    </div>
+                  `
+                : nothing
+          }
 
           <div
             class=${classMap({
@@ -294,38 +367,69 @@ export class BetterThermostatUISmallCard
               open: this._presetOverlay.open,
             })}
           >
-            ${(stateObj.attributes.preset_modes ?? [])
-              .filter((mode: string) => mode !== "none")
-              .map(
-                (mode: string) => html`
+            ${presetModes.map((mode: string, index: number) => {
+              const isSelected = activePreset === mode;
+              const color = isSelected
+                ? climateColor(mode)
+                : "var(--bt-color-grey)";
+              const presetLabel =
+                this.hass.formatEntityAttributeValue(
+                  stateObj,
+                  "preset_mode",
+                  mode,
+                ) || mode;
+              return html`
                 <mushroom-button
-                  style=${styleMap(iconStyle)}
+                  style=${styleMap({
+                    "--bt-i": String(index),
+                    "--icon-color": color,
+                    "--bg-color": alphaColor(color, 0.2),
+                  })}
+                  title=${presetLabel}
+                  aria-label=${presetLabel}
                   .mode=${mode}
                   .disabled=${!isAvailable(stateObj)}
                   .actionHandler=${actionHandler({ hasHold: true })}
-                  @action=${(e: ActionHandlerEvent) => {
-                    e.stopPropagation();
-                    if (e.detail.action === "hold") {
-                      this._presetOverlay.setOpen(true);
-                    } else if (e.detail.action === "tap") {
-                      this.triggerModeChange(mode);
-                    }
-                  }}
+                  @action=${this._onPresetAction}
                 >
                   <ha-icon .icon=${getHvacModeIcon(mode)}></ha-icon>
                 </mushroom-button>
-              `,
-            )}
+              `;
+            })}
           </div>
         </mushroom-card>
       </ha-card>
     `;
   }
 
+  private _renderSecondaryAlerts(alerts: BtAlertItem[]) {
+    return html`<div class="bt-mini-alerts">
+      ${alerts.map(
+        (alert) => html`
+          <button
+            type="button"
+            class=${classMap({
+              "bt-alert-chip": true,
+              "bt-alert-chip--error": alert.severity === "error",
+              "bt-alert-chip--warning": alert.severity === "warning",
+              "bt-alert-chip--fault":
+                alert.kind === "anomaly" && alert.severity === "error",
+            })}
+            title=${alert.tooltip}
+            aria-label=${alert.tooltip}
+            .entityId=${alert.targetEntityId}
+            @click=${this._onAlertClick}
+          >
+            <ha-svg-icon .path=${alert.iconPath}></ha-svg-icon>
+          </button>
+        `,
+      )}
+    </div>`;
+  }
+
   protected async firstUpdated(changedProperties: PropertyValues) {
     super.firstUpdated(changedProperties);
 
-    // Ensure shared mushroom components are loaded only once
     await Promise.all([
       ensureElementLoaded(
         "mushroom-badge-icon",
@@ -360,34 +464,14 @@ export class BetterThermostatUISmallCard
 
   protected renderIcon(
     stateObj: BtClimateEntity,
+    stateColor: string,
     icon?: string,
   ): TemplateResult {
     const available = isAvailable(stateObj);
-    const contactOpen =
-      isWindowOpen(this.hass, stateObj, this._config) || isDoorOpen(stateObj);
-    const summer = stateObj.attributes.call_for_heat === false;
-    const eco = stateObj.attributes.eco_mode === true;
-    const hvacAction = stateObj.attributes.hvac_action;
-    // On dual (heat/cool) devices the mode color (heat_cool) hides what the
-    // device is actually doing — prefer the active action color when set.
-    const color =
-      hvacAction && hvacAction !== "idle" && hvacAction !== "off"
-        ? climateActionColor(hvacAction)
-        : climateColor(stateObj.state);
-    const iconStyle: StyleInfo = {};
-    iconStyle["--icon-color"] = color;
-    iconStyle["--shape-color"] = alphaColor(color, 0.2);
-
-    if (contactOpen) {
-      iconStyle["--icon-color"] = `var(--info-color)`;
-      iconStyle["--shape-color"] = `rgba(0,0,0, 0.1)`;
-    } else if (summer) {
-      iconStyle["--icon-color"] = `var(--bt-color-summer)`;
-      iconStyle["--shape-color"] = alphaColor("var(--bt-color-summer)", 0.2);
-    } else if (eco) {
-      iconStyle["--icon-color"] = `var(--bt-color-eco)`;
-      iconStyle["--shape-color"] = alphaColor("var(--bt-color-eco)", 0.2);
-    }
+    const iconStyle: StyleInfo = {
+      "--icon-color": stateColor,
+      "--shape-color": alphaColor(stateColor, 0.2),
+    };
 
     return html`
       <mushroom-shape-icon
@@ -404,163 +488,110 @@ export class BetterThermostatUISmallCard
     `;
   }
 
-  protected renderBadge(entity: BtClimateEntity) {
+  protected renderBadge(
+    entity: BtClimateEntity,
+    opStatus?: BtOperationalStatus,
+  ) {
     const unavailable = !isAvailable(entity);
     if (unavailable) {
       return super.renderBadge(entity);
     }
 
-    const lowBattery = getLowBattery(entity, this._config);
-    const errorEntityId = getErrorEntityId(entity, this._config);
-    const degradedMode = isDegraded(entity, this._config);
-    if (degradedMode) {
+    const status =
+      opStatus ?? resolveBtOperationalStatus(this.hass, entity, this._config);
+    const primaryAlert = status.alerts[0];
+
+    if (primaryAlert) {
       return html`
-        <mushroom-badge-icon
+        <button
+          type="button"
           slot="badge"
-          .icon=${"mdi:alert"}
-          title=${localize({
-            hass: this.hass,
-            string: "extra_states.degraded_mode",
+          class=${classMap({
+            "bt-badge": true,
+            "bt-badge--interactive": true,
+            "bt-badge--error": primaryAlert.severity === "error",
+            "bt-badge--warning": primaryAlert.severity === "warning",
+            "bt-badge--fault":
+              primaryAlert.kind === "anomaly" &&
+              primaryAlert.severity === "error",
           })}
-          @click=${(ev: Event) => {
-            ev.stopPropagation();
-            ev.preventDefault();
-            this.dispatchEvent(
-              new CustomEvent("hass-more-info", {
-                detail: { entityId: entity.entity_id },
-                bubbles: true,
-                composed: true,
-              }),
-            );
-          }}
-          style=${styleMap({
-            "--icon-color": "var(--warning-color, #ffc107)",
-            "--main-color": "var(--bt-badge-background)",
-            border: "1px solid var(--warning-color, #ffc107)",
-            borderRadius: "50%",
-          })}
-        ></mushroom-badge-icon>
-      `;
-    }
-    if (errorEntityId) {
-      return html`
-        <mushroom-badge-icon
-          slot="badge"
-          .icon=${"mdi:wifi-strength-off-outline"}
-          title=${localize({
-            hass: this.hass,
-            string: "extra_states.connection_lost",
-            search: "{name}",
-            replace:
-              computeEntityName(
-                this.hass,
-                this.hass?.states?.[errorEntityId],
-                undefined,
-              ) || errorEntityId,
-          })}
-          @click=${(ev: Event) => this._handleErrorClick(ev, errorEntityId)}
-          style=${styleMap({
-            "--icon-color": "var(--error-color, #f44336)",
-            "--main-color": "var(--bt-badge-background)",
-            border: "1px solid var(--error-color, #f44336)",
-            borderRadius: "50%",
-          })}
-        ></mushroom-badge-icon>
+          title=${primaryAlert.tooltip}
+          aria-label=${primaryAlert.tooltip}
+          .entityId=${primaryAlert.targetEntityId}
+          @click=${this._onAlertClick}
+        >
+          <ha-svg-icon .path=${primaryAlert.iconPath}></ha-svg-icon>
+        </button>
       `;
     }
 
-    if (lowBattery) {
+    return this.renderActionBadge(entity, status);
+  }
+
+  renderActionBadge(entity: BtClimateEntity, opStatus?: BtOperationalStatus) {
+    const status =
+      opStatus ?? resolveBtOperationalStatus(this.hass, entity, this._config);
+
+    if (
+      status.kind === "airing_finished" ||
+      status.kind === "suspected_window" ||
+      status.kind === "devices_released"
+    ) {
       return html`
-        <mushroom-badge-icon
+        <span
           slot="badge"
-          .icon=${"mdi:battery-alert"}
-          title=${localize({
-            hass: this.hass,
-            string: "extra_states.low_battery",
-            search: "{name}",
-            replace: lowBattery.name,
-          })}
-          @click=${(ev: Event) => this._handleLowBatteryClick(ev, lowBattery)}
-          style=${styleMap({
-            "--icon-color": "var(--error-color, #f44336)",
-            "--main-color": "var(--bt-badge-background)",
-            border: "1px solid var(--error-color, #f44336)",
-            borderRadius: "50%",
-          })}
-        ></mushroom-badge-icon>
+          class="bt-badge bt-badge--warning"
+          title=${status.statusLabel ?? ""}
+        >
+          <ha-svg-icon .path=${status.statusIconPath ?? mdiAlert}></ha-svg-icon>
+        </span>
+      `;
+    }
+    if (
+      status.kind === "window_open" ||
+      status.kind === "door_open" ||
+      status.kind === "valve_maintenance"
+    ) {
+      return html`
+        <span
+          slot="badge"
+          class="bt-badge bt-badge--info"
+          title=${status.statusLabel ?? ""}
+        >
+          <ha-svg-icon
+            .path=${status.statusIconPath ?? mdiWindowOpenVariant}
+          ></ha-svg-icon>
+        </span>
+      `;
+    }
+    if (status.kind === "summer") {
+      return html`
+        <span
+          slot="badge"
+          class="bt-badge bt-badge--summer"
+          title=${status.statusLabel ?? ""}
+        >
+          <ha-svg-icon
+            .path=${status.statusIconPath ?? mdiWhiteBalanceSunny}
+          ></ha-svg-icon>
+        </span>
       `;
     }
 
-    return this.renderActionBadge(entity);
-  }
-
-  private _handleErrorClick(ev: Event, entityId: string) {
-    ev.stopPropagation();
-    ev.preventDefault();
-    if (!entityId) return;
-
-    this.dispatchEvent(
-      new CustomEvent("hass-more-info", {
-        detail: { entityId },
-        bubbles: true,
-        composed: true,
-      }),
-    );
-  }
-
-  private _handleLowBatteryClick(ev: Event, lowBattery: LowBatteryEntity) {
-    ev.stopPropagation();
-    ev.preventDefault();
-
-    const entityId = lowBattery?.name;
-    if (!entityId) return;
-
-    this.dispatchEvent(
-      new CustomEvent("hass-more-info", {
-        detail: { entityId },
-        bubbles: true,
-        composed: true,
-      }),
-    );
-  }
-
-  renderActionBadge(entity: BtClimateEntity) {
-    const hvac_action = entity.attributes.hvac_action;
-    const windowOpen = isWindowOpen(this.hass, entity, this._config);
-    const doorOpen = isDoorOpen(entity);
-    const contactOpen = windowOpen || doorOpen;
-    const summer = entity.attributes.call_for_heat === false;
-
-    // Non BT entities may not report hvac_action at all — still show the
-    // badge when the configured window sensor reports open.
-    if ((!hvac_action || hvac_action === "off") && !contactOpen && !summer)
-      return nothing;
-
-    let icon = getHvacActionIcon(hvac_action || "off");
-    if (windowOpen) {
-      icon = "mdi:window-open-variant";
-    } else if (doorOpen) {
-      icon = "mdi:door-open";
-    } else if (summer) {
-      icon = "mdi:white-balance-sunny";
-    }
-
+    const hvacAction = entity.attributes.hvac_action;
+    if (!hvacAction || hvacAction === "off") return nothing;
+    const icon = getHvacActionIcon(hvacAction);
     if (!icon) return nothing;
-
-    let finalColor = climateActionColor(hvac_action || "off");
-    if (summer && !contactOpen) finalColor = "var(--bt-color-summer)";
+    const color = climateActionColor(hvacAction);
 
     return html`
-      <mushroom-badge-icon
+      <span
         slot="badge"
-        .icon=${icon}
-        style=${styleMap({
-          "--icon-color": contactOpen ? `var(--info-color)` : finalColor,
-          "--main-color": "var(--bt-badge-background)",
-          border: `1px solid ${contactOpen ? `var(--info-color)` : finalColor}`,
-          borderRadius: "50%",
-        })}
-      ></mushroom-badge-icon>
+        class="bt-badge bt-badge--action"
+        style=${styleMap({ "--badge-accent": color })}
+      >
+        <ha-icon .icon=${icon}></ha-icon>
+      </span>
     `;
   }
 
@@ -587,8 +618,6 @@ export class BetterThermostatUISmallCard
       presetMode != null && presetMode !== "none" ? presetMode : "none";
     const iconStyle: StyleInfo = {};
     const color = climateColor(mode);
-    const selectedMode =
-      presetMode != null && presetMode !== "none" ? presetMode : mode;
     if (presetMode != null && presetMode !== "none") {
       iconStyle["--icon-color"] = color;
       iconStyle["--bg-color"] = alphaColor(color, 0.2);
@@ -599,33 +628,35 @@ export class BetterThermostatUISmallCard
       entity.attributes.preset_modes?.filter((p) => p != "none") ||
       ([] as HvacMode[]);
     if (presets.length === 1) {
+      const label =
+        this.hass.formatEntityAttributeValue(
+          entity,
+          "preset_mode",
+          presets[0],
+        ) || presets[0];
       return html`
         <mushroom-button
           style=${styleMap(iconStyle)}
-          .mode=${selectedMode}
+          title=${label}
+          aria-label=${label}
+          .mode=${presets[0]}
           .actionHandler=${actionHandler({ hasHold: true })}
-          @action=${(e: ActionHandlerEvent) => {
-            e.stopPropagation();
-            if (e.detail.action === "hold") {
-              this._presetOverlay.setOpen(true);
-            } else if (e.detail.action === "tap") {
-              this.triggerModeChange(presets[0]);
-            }
-          }}
+          @action=${this._onPresetAction}
         >
           <ha-icon .icon=${getHvacModeIcon(presets[0] as HvacMode)}></ha-icon>
         </mushroom-button>
       `;
     } else if (presets.length > 1) {
+      const label =
+        this.hass.localize("ui.card.climate.preset_mode") || "Presets";
       return html`
         <mushroom-button
           style=${styleMap(iconStyle)}
-          .mode=${selectedMode}
+          title=${label}
+          aria-label=${label}
+          .mode=${mode}
           .actionHandler=${actionHandler({ hasHold: true })}
-          @action=${(e: ActionHandlerEvent) => {
-            e.stopPropagation();
-            this._presetOverlay.setOpen(true);
-          }}
+          @action=${this._onOpenPresetOverlayAction}
         >
           <ha-icon .icon=${icon}></ha-icon>
         </mushroom-button>
@@ -644,25 +675,44 @@ export class BetterThermostatUISmallCard
   }
 
   private renderActiveControl(entity: BtClimateEntity) {
-    const hvac_modes: HvacMode[] = ["heat", "off"];
     const appearance = computeAppearance(this._config!);
 
     switch (this._activeControl) {
-      case "temperature_control":
+      case "temperature_control": {
+        const preset = this._activePresetTarget;
+        const presetEntity = preset ? (preset.entityId ?? null) : undefined;
+        const presetLowEntity = preset?.lowEntityId;
+        const presetHighEntity = preset?.highEntityId;
         return html`
-          <mushroom-climate-temperature-control
-            .hass=${this.hass}
-            .entity=${entity}
-            .fill=${appearance.layout !== "horizontal"}
-          ></mushroom-climate-temperature-control>
+          ${keyed(
+            JSON.stringify([
+              entity.entity_id,
+              preset?.mode,
+              presetEntity,
+              presetLowEntity,
+              presetHighEntity,
+            ]),
+            html`
+              <better-thermostat-mini-temperature-control
+                .hass=${this.hass}
+                .entity=${entity}
+                .presetTemperatureEntity=${presetEntity}
+                .presetLowTemperatureEntity=${presetLowEntity}
+                .presetHighTemperatureEntity=${presetHighEntity}
+                .disablePresetControl=${this._config?.disable_slider ?? false}
+                .fill=${appearance.layout !== "horizontal"}
+              ></better-thermostat-mini-temperature-control>
+            `,
+          )}
           ${this.renderPresetFeature(entity)}
         `;
+      }
       case "hvac_mode_control":
         return html`
           <mushroom-climate-hvac-modes-control
             .hass=${this.hass}
             .entity=${entity}
-            .modes=${hvac_modes}
+            .modes=${this._hvacModes}
             .fill=${appearance.layout !== "horizontal"}
             .disableEco=${this._config?.disable_eco}
             .feature=${this.renderPresetFeature(entity)}
@@ -681,10 +731,10 @@ export class BetterThermostatUISmallCard
       climateColorDefaultStyles,
       presetOverlayStyle,
       btAnimationsStyle,
+      btAlertsStyle,
       css`
         :host {
           --rgb-state-climate-heat: 244, 99, 108;
-
           --bt-state-window: var(--info-color);
         }
         :host > * {
@@ -694,37 +744,110 @@ export class BetterThermostatUISmallCard
           display: block;
           content: "";
           position: absolute;
-          right: -10%;
-          bottom: -10%;
+          inset: 0;
           background: radial-gradient(
-            100% 60% at 50% 90%,
+            90% 100% at 50% 100%,
             var(--action-color, transparent) 0%,
             transparent 100%
           );
-          opacity: 0.3;
+          opacity: 0.28;
           pointer-events: none;
-          transform: translate(-50%, -20%);
-          left: 50% !important;
           z-index: 0;
-          top: 50% !important;
+        }
+        .bt-mini-header {
+          display: flex;
+          flex-direction: row;
+          align-items: center;
           width: 100%;
-          height: 100%;
+          min-width: 0;
+          gap: 4px;
         }
         mushroom-state-item {
           cursor: pointer;
+          flex: 1;
+          min-width: 0;
         }
-        mushroom-climate-temperature-control,
+        .bt-mini-alerts {
+          display: flex;
+          flex-direction: row;
+          align-items: center;
+          gap: 4px;
+          padding-inline-end: 10px;
+          flex: none;
+          --bt-alert-size: 24px;
+          --bt-alert-icon-size: 14px;
+        }
+        .bt-badge {
+          appearance: none;
+          border: 0;
+          padding: 0;
+          margin: 0;
+          font: inherit;
+          --badge-size: 20px;
+          --badge-icon-size: 12px;
+          --badge-border-radius: 50%;
+          --mdc-icon-size: var(--badge-icon-size);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          box-sizing: border-box;
+          width: var(--badge-size);
+          height: var(--badge-size);
+          border-radius: 50%;
+          background-color: var(--main-color);
+          color: var(--icon-color);
+          box-shadow: 0 0 0 2px
+            var(--ha-card-background, var(--card-background-color, #1c1c1c));
+          line-height: 0;
+        }
+        .bt-badge ha-svg-icon,
+        .bt-badge ha-icon {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: var(--badge-icon-size);
+          height: var(--badge-icon-size);
+          line-height: 0;
+          flex: none;
+        }
+        .bt-badge:focus-visible {
+          outline: 2px solid currentColor;
+          outline-offset: 2px;
+        }
+        .bt-badge--interactive {
+          cursor: pointer;
+        }
+        .bt-badge--error {
+          --main-color: var(--bt-color-anomaly);
+          --icon-color: #ffffff;
+        }
+        .bt-badge--warning {
+          --main-color: var(--warning-color, #ffa600);
+          --icon-color: #1c1c1c;
+        }
+        .bt-badge--info {
+          --main-color: var(--bt-color-window-open);
+          --icon-color: #ffffff;
+        }
+        .bt-badge--summer {
+          --main-color: var(--bt-color-summer);
+          --icon-color: #1c1c1c;
+        }
+        .bt-badge--action {
+          --main-color: var(--badge-accent, var(--bt-color-grey));
+          --icon-color: #ffffff;
+        }
+        better-thermostat-mini-temperature-control,
         mushroom-climate-hvac-modes-control {
           flex: 1;
         }
-        /* Base overlay skeleton comes from the shared presetOverlayStyle. */
         .preset-select {
           justify-content: space-evenly;
-          gap: 15px;
-          padding: 0 1em 0em 1em;
+          gap: 10px;
+          padding: 0 12px;
           background-color: color-mix(
             in srgb,
-            var(--card-background-color) 30%,
+            var(--card-background-color) 45%,
             transparent
           );
         }

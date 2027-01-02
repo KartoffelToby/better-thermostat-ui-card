@@ -12,6 +12,7 @@ import {
 } from "../../shared/climate";
 import { HomeAssistant } from "mushroom-cards/src/ha";
 import {
+  climateColor,
   climateStateColor,
   getHvacModeIcon,
 } from "../../shared/climate-colors";
@@ -69,8 +70,7 @@ export class HuiClimatePresetModesCardFeature
       return undefined;
     }
     return this.hass.states[this.context.entity_id] as
-      | BtClimateEntity
-      | undefined;
+      BtClimateEntity | undefined;
   }
 
   protected willUpdate(changedProps: PropertyValues): void {
@@ -81,8 +81,7 @@ export class HuiClimatePresetModesCardFeature
       const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
       const oldStateObj = this.context?.entity_id
         ? (oldHass?.states[this.context.entity_id] as
-            | BtClimateEntity
-            | undefined)
+            BtClimateEntity | undefined)
         : undefined;
       if (oldStateObj !== this._stateObj) {
         this._currentPresetMode = this._stateObj.attributes.preset_mode;
@@ -142,7 +141,10 @@ export class HuiClimatePresetModesCardFeature
         ?hide-option-label=${this._config.style === "icons"}
         .label=${this.hass.localize("ui.card.climate.preset_mode")}
         style=${styleMap({
-          "--control-select-color": climateStateColor(stateObj),
+          "--control-select-color":
+            this._currentPresetMode && this._currentPresetMode !== "none"
+              ? climateColor(this._currentPresetMode)
+              : climateStateColor(stateObj),
         })}
         .disabled=${stateObj.state === UNAVAILABLE}
       ></cts-ha-control-select>

@@ -14,7 +14,7 @@
         "disable_menu": "Poista valikko käytöstä",
         "disable_battery_warning": "Poista akun varoitus käytöstä",
         "disable_buttons": "Poista plus/miinus -painikkeet käytöstä",
-		"disable_slider": "Poista liukusäädin käytöstä",
+        "disable_slider": "Poista liukusäädin käytöstä",
         "show_temperature_control": "Näytä lämpötilan säätö",
         "collapsible_controls": "Kokoon taittuvat säätimet",
         "show_current_as_primary": "Näytä nykyinen lämpötila ensisijaisena",
@@ -26,7 +26,23 @@
         "section_display": "Näyttö",
         "section_interaction": "Vuorovaikutus",
         "section_features": "Ominaisuudet",
-        "section_warnings": "Varoitukset"
+        "section_warnings": "Varoitukset",
+        "disable_presets": "Poista esiasetuspainike käytöstä",
+        "disable_all_buttons": "Poista kaikki painikkeet käytöstä",
+        "debug_battery": "Debug: Näytä akun varoitus",
+        "debug_connection": "Debug: Näytä yhteyden katkeamisen varoitus",
+        "debug_degraded": "Debug: Näytä heikentyneen tilan varoitus",
+        "section_colors": "Värit",
+        "section_colors_helper": "Korvaa HVAC-tiloille ja esiasetuksille käytetyt värit. Valitse teeman väri tai tyhjennä valitsin palauttaaksesi oletusvärin.",
+        "section_sensors": "Ulkoiset anturit",
+        "window_sensor": "Ikkuna-anturi",
+        "humidity_sensor": "Kosteusanturi",
+        "not_bt_info": "Valittu entiteetti ei ole Better Thermostat -entiteetti. Kortti toimii silti, mutta avoimen ikkunan ja kosteuden tilojen näyttämiseksi sinun on valittava vastaavat anturit osiossa 'Ulkoiset anturit'.",
+        "control_active_preset": "Säädä aktiivisen esiasetuksen lämpötilaa",
+        "disable_anomaly_warning": "Poista vikavaroitukset käytöstä",
+        "debug_anomaly": "Debug: Näytä vikavaroitus",
+        "color_idle": "Valmiustila",
+        "color_anomaly": "Toimintahäiriö"
       }
     }
   },
@@ -38,6 +54,19 @@
     "heating": "Lämmitys",
     "cooling_off": "Jäähdytys pois päältä",
     "heating_off": "Lämmitys pois päältä",
-    "window_closed": "Ikkuna kiinni"
+    "window_closed": "Ikkuna kiinni",
+    "door_open": "Ovi auki",
+    "degraded_mode": "Heikentynyt tila",
+    "connection_lost": "Yhteys katkennut: {name}",
+    "low_battery": "Akku vähissä: {name}",
+    "airing_finished": "Tuuletus valmis",
+    "valve_maintenance": "Venttiilin huolto",
+    "devices_released": "Laitteet vapautettu",
+    "anomaly_no_heat_delivery": "Ei lämmitysvaikutusta",
+    "anomaly_no_heat_delivery_trv": "Ei lämmitysvaikutusta: {name}",
+    "anomaly_valve_stuck_open": "Venttiili jumissa auki",
+    "anomaly_valve_stuck_open_trv": "Venttiili jumissa auki: {name}",
+    "anomaly_unexpected_rapid_loss": "Epäilty avoin ikkuna",
+    "anomaly_sustained_parasitic_loss": "Jatkuva lämpöhäviö"
   }
 }

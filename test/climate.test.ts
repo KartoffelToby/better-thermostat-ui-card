@@ -2,6 +2,7 @@ import { describe, expect, it, mock } from "bun:test";
 import {
   ClimateEntityFeature,
   isEcoModeActive,
+  orderHvacModes,
   setClimateMode,
   supportsFeature,
   supportsFeatureFromAttributes,
@@ -115,5 +116,17 @@ describe("setClimateMode", () => {
       false,
     );
     expect(callService).not.toHaveBeenCalled();
+  });
+});
+
+describe("orderHvacModes", () => {
+  it("preserves order, deduplicates, and places off last", () => {
+    expect(orderHvacModes(["off", "heat", "cool", "heat"])).toEqual([
+      "heat",
+      "cool",
+      "off",
+    ]);
+    expect(orderHvacModes(undefined, ["off", "auto"])).toEqual(["auto", "off"]);
+    expect(orderHvacModes(["heat", "cool"])).toEqual(["heat", "cool"]);
   });
 });

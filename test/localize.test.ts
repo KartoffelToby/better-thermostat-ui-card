@@ -1,7 +1,10 @@
 import { describe, expect, it } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import setupCustomlocalize, {
   createChainedLocalize,
   localize,
+  localizeMushroomSelectorValue,
 } from "../src/shared/localize";
 
 const hassFor = (language: string, backend: Record<string, string> = {}) =>
@@ -52,6 +55,15 @@ describe("createChainedLocalize", () => {
     expect(chained("editor.card.climate.section_display")).toBe("Display");
   });
 
+  it("resolves French Mushroom editor labels and selector values", () => {
+    const hass = hassFor("fr");
+    const chained = createChainedLocalize(hass);
+    expect(chained("editor.card.generic.layout")).toBe("Disposition");
+    expect(localizeMushroomSelectorValue(hass, "layout.options.vertical")).toBe(
+      "Disposition verticale",
+    );
+  });
+
   it("falls back to hass.localize for unknown keys", () => {
     const chained = createChainedLocalize(
       hassFor("en", { "ui.some.backend.key": "Backend!" }),
@@ -70,4 +82,55 @@ describe("createChainedLocalize", () => {
     );
     expect(third("ui.only.backend")).toBe("Neu");
   });
+});
+
+describe("Home Assistant language code aliases", () => {
+  it("maps HA codes to the card's translation files", () => {
+    expect(
+      setupCustomlocalize(hassFor("zh-Hans"))("extra_states.window_open"),
+    ).toBe("窗户打开");
+    expect(setupCustomlocalize(hassFor("ko"))("extra_states.eco")).toBe("절전");
+    expect(
+      setupCustomlocalize(hassFor("nb"))("editor.card.climate.section_display"),
+    ).toBe("Visning");
+  });
+
+  it("maps HA codes to Mushroom translation files for editor labels and selectors", () => {
+    const cases: Record<string, { layout: string; vertical: string }> = {
+      ko: { layout: "레이아웃", vertical: "수직 레이아웃" },
+      pt: { layout: "Layout", vertical: "Layout vertical" },
+      no: { layout: "Oppsett", vertical: "Vertikalt oppsett" },
+      nn: { layout: "Oppsett", vertical: "Vertikalt oppsett" },
+      "zh-Hans": { layout: "布局", vertical: "垂直布局" },
+    };
+    for (const [lang, expected] of Object.entries(cases)) {
+      const hass = hassFor(lang);
+      expect(createChainedLocalize(hass)("editor.card.generic.layout")).toBe(
+        expected.layout,
+      );
+      expect(
+        localizeMushroomSelectorValue(hass, "layout.options.vertical"),
+      ).toBe(expected.vertical);
+    }
+  });
+});
+
+describe("translation files", () => {
+  const dir = join(import.meta.dir, "../src/localize/languages");
+  const flatten = (obj: Record<string, unknown>, prefix = ""): string[] =>
+    Object.entries(obj).flatMap(([key, value]) =>
+      value && typeof value === "object"
+        ? flatten(value as Record<string, unknown>, `${prefix}${key}.`)
+        : [`${prefix}${key}`],
+    );
+  const read = (file: string) =>
+    flatten(JSON.parse(readFileSync(join(dir, file), "utf-8")));
+  const enKeys = read("en.json");
+
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
+    it(`${file} has every key from en.json`, () => {
+      const keys = new Set(read(file));
+      expect(enKeys.filter((key) => !keys.has(key))).toEqual([]);
+    });
+  }
 });

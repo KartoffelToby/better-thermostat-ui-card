@@ -15,7 +15,7 @@
         "disable_battery_warning": "Прибрати попередження про акумулятор",
         "disable_buttons": "Прибрати кнопки плюс/мінус",
         "disable_all_buttons": "Відключити всі кнопки",
-		    "disable_slider": "Вимкнути повзунок",
+        "disable_slider": "Вимкнути повзунок",
         "show_temperature_control": "Показати контроль температури",
         "collapsible_controls": "Згортані елементи керування",
         "show_current_as_primary": "Показувати поточну температуру як основну",
@@ -35,7 +35,14 @@
         "section_warnings": "Попередження",
         "section_sensors": "Зовнішні датчики",
         "window_sensor": "Датчик відкриття вікна",
-        "humidity_sensor": "Датчик вологості"
+        "humidity_sensor": "Датчик вологості",
+        "disable_presets": "Прибрати кнопку пресетів",
+        "not_bt_info": "Вибрана сутність не є сутністю Better Thermostat. Картка й надалі працює з нею, але щоб показувати стан відкритого вікна та вологості, потрібно вибрати відповідні датчики в розділі «Зовнішні датчики».",
+        "control_active_preset": "Регулювати температуру активного режиму",
+        "disable_anomaly_warning": "Вимкнути попередження про несправності",
+        "debug_anomaly": "Налагодження: Показати попередження про несправність",
+        "color_idle": "Очікування",
+        "color_anomaly": "Несправність"
       }
     }
   },
@@ -50,6 +57,16 @@
     "degraded_mode": "Обмежений режим",
     "connection_lost": "З'єднання втрачено: {name}",
     "low_battery": "Низький заряд батареї: {name}",
-    "window_closed": "Вікно закрите"
+    "window_closed": "Вікно закрите",
+    "door_open": "Двері відчинені",
+    "airing_finished": "Провітрювання завершено",
+    "valve_maintenance": "Обслуговування клапана",
+    "devices_released": "Пристрої звільнено",
+    "anomaly_no_heat_delivery": "Немає тепловіддачі",
+    "anomaly_no_heat_delivery_trv": "Немає тепловіддачі: {name}",
+    "anomaly_valve_stuck_open": "Клапан заклинив відкритим",
+    "anomaly_valve_stuck_open_trv": "Клапан заклинив відкритим: {name}",
+    "anomaly_unexpected_rapid_loss": "Підозра на відкрите вікно",
+    "anomaly_sustained_parasitic_loss": "Тривала втрата тепла"
   }
 }

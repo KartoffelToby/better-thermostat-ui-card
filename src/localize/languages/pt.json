@@ -14,7 +14,7 @@
         "disable_menu": "Desativar menu",
         "disable_battery_warning": "Desativar aviso de bateria",
         "disable_buttons": "Desativar botões de mais/menos",
-		"disable_slider": "Desativar controlo deslizante",
+        "disable_slider": "Desativar controlo deslizante",
         "show_temperature_control": "Mostrar controlo de temperatura",
         "collapsible_controls": "Controlos recolhíveis",
         "show_current_as_primary": "Mostrar temperatura atual como principal",
@@ -26,7 +26,23 @@
         "section_display": "Exibição",
         "section_interaction": "Interação",
         "section_features": "Funcionalidades",
-        "section_warnings": "Avisos"
+        "section_warnings": "Avisos",
+        "disable_presets": "Desativar o botão de predefinições",
+        "disable_all_buttons": "Desativar todos os botões",
+        "debug_battery": "Depuração: Mostrar aviso de bateria",
+        "debug_connection": "Depuração: Mostrar aviso de perda de ligação",
+        "debug_degraded": "Depuração: Mostrar aviso de modo degradado",
+        "section_colors": "Cores",
+        "section_colors_helper": "Substitua as cores utilizadas para os modos AVAC e as predefinições. Escolha uma cor do tema ou limpe um seletor para repor a predefinição.",
+        "section_sensors": "Sensores externos",
+        "window_sensor": "Sensor de janela",
+        "humidity_sensor": "Sensor de humidade",
+        "not_bt_info": "A entidade selecionada não é uma entidade do Better Thermostat. O cartão continua a funcionar com ela, mas para mostrar os estados de janela aberta e humidade tem de selecionar os sensores correspondentes na secção 'Sensores externos'.",
+        "control_active_preset": "Ajustar a temperatura da predefinição ativa",
+        "disable_anomaly_warning": "Desativar avisos de avaria",
+        "debug_anomaly": "Depuração: Mostrar aviso de avaria",
+        "color_idle": "Inativo",
+        "color_anomaly": "Avaria"
       }
     }
   },
@@ -38,6 +54,19 @@
     "heating": "Aquecimento",
     "cooling_off": "Refrigeração desligada",
     "heating_off": "Aquecimento desligado",
-    "window_closed": "Janela fechada"
+    "window_closed": "Janela fechada",
+    "door_open": "Porta aberta",
+    "degraded_mode": "Modo degradado",
+    "connection_lost": "Ligação perdida: {name}",
+    "low_battery": "Bateria fraca: {name}",
+    "airing_finished": "Arejamento concluído",
+    "valve_maintenance": "Manutenção da válvula",
+    "devices_released": "Dispositivos libertados",
+    "anomaly_no_heat_delivery": "Sem entrega de calor",
+    "anomaly_no_heat_delivery_trv": "Sem entrega de calor: {name}",
+    "anomaly_valve_stuck_open": "Válvula presa aberta",
+    "anomaly_valve_stuck_open_trv": "Válvula presa aberta: {name}",
+    "anomaly_unexpected_rapid_loss": "Suspeita de janela aberta",
+    "anomaly_sustained_parasitic_loss": "Perda de calor contínua"
   }
 }

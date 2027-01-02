@@ -15,7 +15,7 @@
         "disable_menu": "Wyłącz menu",
         "disable_battery_warning": "Wyłącz ostrzeżenie o baterii",
         "disable_buttons": "Wyłącz przyciski plus/minus",
-		"disable_slider": "Wyłącz suwak",
+        "disable_slider": "Wyłącz suwak",
         "disable_all_buttons": "Wyłącz wszystkie przyciski",
         "show_temperature_control": "Pokaż suwak temperatury",
         "collapsible_controls": "Rozwijane menu ustawień",
@@ -35,7 +35,14 @@
         "section_sensors": "Czujniki zewnętrzne",
         "window_sensor": "Czujnik otwarcia okna",
         "humidity_sensor": "Czujnik wilgotności",
-        "not_bt_info": "Wybrana encja nie jest encją Better Thermostat. Karta nadal z nią współpracuje, ale aby wyświetlić stany otwarcia okna i wilgotności, należy wybrać pasujące czujniki w sekcji „Czujniki zewnętrzne”."
+        "not_bt_info": "Wybrana encja nie jest encją Better Thermostat. Karta nadal z nią współpracuje, ale aby wyświetlić stany otwarcia okna i wilgotności, należy wybrać pasujące czujniki w sekcji „Czujniki zewnętrzne”.",
+        "section_colors": "Kolory",
+        "section_colors_helper": "Zastąp kolory używane dla trybów HVAC i ustawień predefiniowanych. Wybierz kolor motywu lub wyczyść wybór, aby przywrócić kolor domyślny.",
+        "control_active_preset": "Dostosuj temperaturę aktywnego trybu",
+        "disable_anomaly_warning": "Wyłącz ostrzeżenia o usterkach",
+        "debug_anomaly": "Debug: Pokaż ostrzeżenie o usterce",
+        "color_idle": "Bezczynny",
+        "color_anomaly": "Usterka"
       }
     }
   },
@@ -50,6 +57,16 @@
     "degraded_mode": "Tryb ograniczony",
     "connection_lost": "Połączenie utracone: {name}",
     "low_battery": "Niski poziom baterii: {name}",
-    "window_closed": "Okno zamknięte"
+    "window_closed": "Okno zamknięte",
+    "door_open": "Otwarte drzwi",
+    "airing_finished": "Wietrzenie zakończone",
+    "valve_maintenance": "Konserwacja zaworu",
+    "devices_released": "Urządzenia zwolnione",
+    "anomaly_no_heat_delivery": "Brak efektu grzania",
+    "anomaly_no_heat_delivery_trv": "Brak efektu grzania: {name}",
+    "anomaly_valve_stuck_open": "Zawór zacięty otwarty",
+    "anomaly_valve_stuck_open_trv": "Zawór zacięty otwarty: {name}",
+    "anomaly_unexpected_rapid_loss": "Podejrzenie otwartego okna",
+    "anomaly_sustained_parasitic_loss": "Utrzymująca się utrata ciepła"
   }
 }

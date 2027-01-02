@@ -1,6 +1,6 @@
 {
   "name": "better-thermostat-ui-card",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "description": "Lovelace better-thermostat-ui",
   "keywords": [
     "home-assistant",
@@ -27,40 +27,40 @@
     "start:hass-dev": "docker run --pull always --rm -p 8123:8123 -v ./.dev:/config homeassistant/home-assistant:dev",
     "typecheck": "tsc -p tsconfig.json"
   },
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.4.5",
   "overrides": {
-    "brace-expansion": "^5.0.13",
-    "picomatch": "^4.0.5"
+    "brace-expansion": "^5.1.6",
+    "picomatch": "^4.0.7"
   },
   "dependencies": {
     "@lit-labs/observers": "^2.1.0",
     "@mdi/js": "^7.4.47",
     "lit": "^3.3.3",
-    "memoize-one": "^6.0.0",
-    "mushroom-cards": "github:piitaya/lovelace-mushroom#3f0c3d15f9116931af194cd6abbe74c8ac4d692e",
+    "memoize-one": "^7.0.0",
+    "mushroom-cards": "github:piitaya/lovelace-mushroom#5c73174ca3b731b2f7bbdb20bdc9495cd5efbc7c",
     "superstruct": "^2.0.2"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/bun": "^1.4.4",
+    "@types/bun": "^1.5.0",
     "@material/mwc-icon": "^0.27.0",
     "@material/mwc-list": "^0.27.0",
     "@material/mwc-menu": "^0.27.0",
     "@material/mwc-notched-outline": "^0.27.0",
     "@material/mwc-ripple": "^0.27.0",
-    "@rollup/plugin-commonjs": "29.0.3",
-    "@rollup/plugin-json": "6.1.0",
-    "@rollup/plugin-node-resolve": "16.0.3",
-    "@rollup/plugin-terser": "^1.0.2",
-    "@rollup/plugin-typescript": "^12.3.1",
-    "@types/node": "^26.6.6",
-    "eslint": "^10.15.0",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-lit": "^2.3.1",
-    "prettier": "^3.10.1",
-    "rollup": "4.68.3",
-    "rollup-plugin-serve": "^3.0.0",
+    "@rollup/plugin-commonjs": "^29.1.2",
+    "@rollup/plugin-json": "^6.2.0",
+    "@rollup/plugin-node-resolve": "^16.1.0",
+    "@rollup/plugin-terser": "^1.1.0",
+    "@rollup/plugin-typescript": "^12.4.0",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.3.0",
+    "eslint-plugin-lit": "^2.4.0",
+    "prettier": "^3.10.3",
+    "rollup": "^5.2.1",
+    "rollup-plugin-serve": "^3.0.2",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.72.2"
+    "typescript-eslint": "^8.79.0"
   }
 }

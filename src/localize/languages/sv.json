@@ -14,7 +14,7 @@
         "disable_menu": "Inaktivera meny",
         "disable_battery_warning": "Inaktivera batterivarning",
         "disable_buttons": "Inaktivera plus/minus knappar",
-		"disable_slider": "Inaktivera skjutreglage",
+        "disable_slider": "Inaktivera skjutreglage",
         "show_temperature_control": "Visa temperaturkontroll",
         "collapsible_controls": "Ihopfällbara kontroller",
         "show_current_as_primary": "Visa aktuell temperatur som primär",
@@ -26,7 +26,23 @@
         "section_display": "Visning",
         "section_interaction": "Interaktion",
         "section_features": "Funktioner",
-        "section_warnings": "Varningar"
+        "section_warnings": "Varningar",
+        "disable_presets": "Inaktivera förinställningsknapp",
+        "disable_all_buttons": "Inaktivera alla knappar",
+        "debug_battery": "Debug: Visa batterivarning",
+        "debug_connection": "Debug: Visa varning för tappad anslutning",
+        "debug_degraded": "Debug: Visa varning för försämrat läge",
+        "section_colors": "Färger",
+        "section_colors_helper": "Åsidosätt färgerna som används för HVAC-lägen och förinställningar. Välj en temafärg eller rensa en väljare för att återställa standardfärgen.",
+        "section_sensors": "Externa sensorer",
+        "window_sensor": "Fönstersensor",
+        "humidity_sensor": "Fuktighetssensor",
+        "not_bt_info": "Den valda entiteten är inte en Better Thermostat-entitet. Kortet fungerar fortfarande med den, men för att visa tillstånden för öppet fönster och fuktighet måste du välja motsvarande sensorer i avsnittet 'Externa sensorer'.",
+        "control_active_preset": "Justera temperaturen för aktiv förinställning",
+        "disable_anomaly_warning": "Stäng av felvarningar",
+        "debug_anomaly": "Debug: Visa felvarning",
+        "color_idle": "Inaktiv",
+        "color_anomaly": "Felfunktion"
       }
     }
   },
@@ -38,6 +54,19 @@
     "heating": "Uppvärmning",
     "cooling_off": "Kylning av",
     "heating_off": "Uppvärmning av",
-    "window_closed": "Fönster stängt"
+    "window_closed": "Fönster stängt",
+    "door_open": "Dörr öppen",
+    "degraded_mode": "Försämrat läge",
+    "connection_lost": "Anslutning tappad: {name}",
+    "low_battery": "Lågt batteri: {name}",
+    "airing_finished": "Vädring avslutad",
+    "valve_maintenance": "Ventilunderhåll",
+    "devices_released": "Enheter frigjorda",
+    "anomaly_no_heat_delivery": "Ingen värmeeffekt",
+    "anomaly_no_heat_delivery_trv": "Ingen värmeeffekt: {name}",
+    "anomaly_valve_stuck_open": "Ventil fastnad öppen",
+    "anomaly_valve_stuck_open_trv": "Ventil fastnad öppen: {name}",
+    "anomaly_unexpected_rapid_loss": "Misstänkt öppet fönster",
+    "anomaly_sustained_parasitic_loss": "Ihållande värmeförlust"
   }
 }

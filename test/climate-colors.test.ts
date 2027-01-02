@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   CLIMATE_COLOR_KEYS,
+  CLIMATE_EXTRA_COLOR_KEYS,
   CLIMATE_HVAC_COLOR_KEYS,
   CLIMATE_PRESET_COLOR_KEYS,
   climateActionColor,
@@ -10,6 +11,7 @@ import {
   climateStateColor,
   getHvacActionIcon,
   getHvacModeIcon,
+  resolveActiveAccentColors,
 } from "../src/shared/climate-colors";
 import { alphaColor, computeCssColor } from "../src/shared/color";
 
@@ -82,6 +84,26 @@ describe("climateColorOverrides", () => {
       {},
     );
   });
+
+  it("supports off, idle, summer, window_open, anomaly, humidity and RGB tuples", () => {
+    expect(
+      climateColorOverrides({
+        off: "blue-grey",
+        idle: "#888888",
+        summer: "amber",
+        window_open: "cyan",
+        anomaly: "red",
+        humidity: [10, 20, 30],
+      }),
+    ).toEqual({
+      "--bt-color-off": "var(--blue-grey-color)",
+      "--bt-color-idle": "#888888",
+      "--bt-color-summer": "var(--amber-color)",
+      "--bt-color-window-open": "var(--cyan-color)",
+      "--bt-color-anomaly": "var(--red-color)",
+      "--bt-color-humidity": "rgb(10, 20, 30)",
+    });
+  });
 });
 
 describe("climateColorDefaultStyles", () => {
@@ -90,16 +112,74 @@ describe("climateColorDefaultStyles", () => {
     for (const key of CLIMATE_COLOR_KEYS) {
       expect(cssText).toContain(`--bt-color-${key.replace(/_/g, "-")}:`);
     }
-    for (const extra of ["idle", "grey", "summer", "humidity"]) {
+    for (const extra of ["grey", "window-open", "anomaly"]) {
       expect(cssText).toContain(`--bt-color-${extra}:`);
     }
     expect(cssText).toContain("--bt-badge-background:");
   });
 
-  it("key groups cover exactly the 14 documented keys", () => {
+  it("key groups cover all 19 documented keys", () => {
     expect(CLIMATE_HVAC_COLOR_KEYS.length).toBe(7);
     expect(CLIMATE_PRESET_COLOR_KEYS.length).toBe(7);
-    expect(CLIMATE_COLOR_KEYS.length).toBe(14);
+    expect(CLIMATE_EXTRA_COLOR_KEYS.length).toBe(5);
+    expect(CLIMATE_COLOR_KEYS.length).toBe(19);
+  });
+});
+
+describe("resolveActiveAccentColors", () => {
+  it("prioritizes fault, warning states, contact, maintenance, summer, off, preset, action, state", () => {
+    const entity = (state: string, attrs: Record<string, unknown> = {}) =>
+      ({ entity_id: "climate.bt", state, attributes: attrs }) as any;
+
+    expect(
+      resolveActiveAccentColors(entity("heat", { hvac_action: "heating" }), {
+        kind: "fault",
+      }),
+    ).toEqual({
+      stateColor: "var(--bt-color-anomaly)",
+      actionColor: "var(--bt-color-anomaly)",
+    });
+    expect(
+      resolveActiveAccentColors(entity("heat"), { kind: "airing_finished" }),
+    ).toEqual({
+      stateColor: "var(--warning-color, #ffa600)",
+      actionColor: "var(--warning-color, #ffa600)",
+    });
+    expect(
+      resolveActiveAccentColors(entity("off"), { kind: "window_open" }),
+    ).toEqual({
+      stateColor: "var(--bt-color-window-open)",
+      actionColor: "var(--bt-color-window-open)",
+    });
+    expect(
+      resolveActiveAccentColors(entity("off"), { kind: "summer" }),
+    ).toEqual({
+      stateColor: "var(--bt-color-summer)",
+      actionColor: "var(--bt-color-summer)",
+    });
+    expect(
+      resolveActiveAccentColors(entity("off"), { kind: "normal" }),
+    ).toEqual({
+      stateColor: "var(--bt-color-off)",
+      actionColor: "var(--bt-color-off)",
+    });
+    expect(
+      resolveActiveAccentColors(entity("heat", { preset_mode: "eco" }), {
+        kind: "normal",
+      }),
+    ).toEqual({
+      stateColor: "var(--bt-color-eco)",
+      actionColor: "var(--bt-color-eco)",
+    });
+    expect(
+      resolveActiveAccentColors(
+        entity("heat_cool", { hvac_action: "cooling" }),
+        { kind: "normal" },
+      ),
+    ).toEqual({
+      stateColor: "var(--bt-color-cool)",
+      actionColor: "var(--bt-color-cool)",
+    });
   });
 });
 

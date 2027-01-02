@@ -11,16 +11,28 @@ import { HomeAssistant } from "mushroom-cards/src/ha";
 import { HaFormSchema } from "mushroom-cards/src/utils/form/ha-form";
 import {
   CLIMATE_COLOR_KEYS,
+  CLIMATE_EXTRA_COLOR_KEYS,
   CLIMATE_HVAC_COLOR_KEYS,
   CLIMATE_PRESET_COLOR_KEYS,
 } from "./climate-colors";
+import { createChainedLocalize } from "./localize";
 
 // The `as any` casts on the section builders below are deliberate: mushroom's
 // HaFormSchema type doesn't model HA's expandable sections (type/flatten/
 // expanded/iconPath), which ha-form itself supports.
 
-// Labels resolved through the card's own translations
-// (editor.card.climate.*) instead of HA's generic editor strings.
+// Labels resolved through Mushroom's generic editor translations
+// (editor.card.generic.*). Core HA fields (entity, name, icon, actions)
+// fall through to ui.panel.lovelace.editor.card.generic.*.
+export const GENERIC_LABELS: readonly string[] = [
+  "layout",
+  "fill_container",
+  "primary_info",
+  "secondary_info",
+  "icon_type",
+  "icon_color",
+];
+
 export const CLIMATE_LABELS: string[] = [
   "show_temperature_control",
   "collapsible_controls",
@@ -28,6 +40,7 @@ export const CLIMATE_LABELS: string[] = [
   "show_secondary",
   "disable_buttons",
   "disable_slider",
+  "control_active_preset",
   "disable_all_buttons",
   "disable_menu",
   "prevent_interaction_on_scroll",
@@ -37,9 +50,11 @@ export const CLIMATE_LABELS: string[] = [
   "disable_battery_warning",
   "disable_connection_lost_warning",
   "disable_degraded_warning",
+  "disable_anomaly_warning",
   "debug_battery",
   "debug_connection",
   "debug_degraded",
+  "debug_anomaly",
   "low_battery_threshold",
   "window_sensor",
   "humidity_sensor",
@@ -96,21 +111,22 @@ export const computeDisplaySection = (
 // picker restores the card default). Memoized on joined-string keys;
 // undefined means "entity unknown" and falls back to all keys.
 export const computeColorsSchema = memoizeOne(
-  (hvacModes?: string, presetModes?: string): HaFormSchema => {
-    // "off" is deliberately grey, not a color — no picker for it.
-    const hvacSlots = (
+  (hvacModes?: string, presetModes?: string, isBt = true): HaFormSchema => {
+    const hvacSlots =
       hvacModes === undefined
         ? [...CLIMATE_HVAC_COLOR_KEYS]
         : CLIMATE_HVAC_COLOR_KEYS.filter((key) =>
             hvacModes.split(",").includes(key),
-          )
-    ).filter((key) => key !== "off");
+          );
     const presetSlots =
       presetModes === undefined
         ? [...CLIMATE_PRESET_COLOR_KEYS]
         : CLIMATE_PRESET_COLOR_KEYS.filter((key) =>
             presetModes.split(",").includes(key),
           );
+    const extraSlots = CLIMATE_EXTRA_COLOR_KEYS.filter((key) =>
+      isBt ? true : key !== "summer" && key !== "anomaly",
+    );
     return {
       name: "colors",
       type: "expandable",
@@ -119,7 +135,12 @@ export const computeColorsSchema = memoizeOne(
         {
           type: "grid",
           name: "",
-          schema: [...hvacSlots, ...presetSlots].map((key) => ({
+          schema: [
+            ...hvacSlots,
+            "idle",
+            ...presetSlots,
+            ...extraSlots.filter((key) => key !== "idle"),
+          ].map((key) => ({
             name: key,
             selector: { ui_color: {} },
           })),
@@ -129,8 +150,6 @@ export const computeColorsSchema = memoizeOne(
   },
 );
 
-// Labels for the color pickers come from HA's own backend translations
-// (per-entity mode/preset names) — no hand-translation of 31 languages.
 export const computeColorLabel = (
   hass: HomeAssistant,
   stateObj: any | undefined,
@@ -139,6 +158,30 @@ export const computeColorLabel = (
 ): string | undefined => {
   if (!(CLIMATE_COLOR_KEYS as readonly string[]).includes(key)) {
     return undefined;
+  }
+  if (key === "idle") {
+    return (
+      (stateObj
+        ? hass.formatEntityAttributeValue(stateObj, "hvac_action", "idle")
+        : undefined) ||
+      hass.localize(
+        "component.climate.entity_component._.state_attributes.hvac_action.state.idle",
+      ) ||
+      localize("editor.card.climate.color_idle") ||
+      key
+    );
+  }
+  if (key === "summer") {
+    return localize("extra_states.summer") || key;
+  }
+  if (key === "window_open") {
+    return localize("extra_states.window_open") || key;
+  }
+  if (key === "anomaly") {
+    return localize("editor.card.climate.color_anomaly") || key;
+  }
+  if (key === "humidity") {
+    return localize("common.current_humidity") || key;
   }
   if (stateObj) {
     return (CLIMATE_HVAC_COLOR_KEYS as readonly string[]).includes(key)
@@ -155,8 +198,34 @@ export const computeColorLabel = (
   );
 };
 
-export const computeInteractionSection = (): HaFormSchema =>
-  ({
+export const computeEditorLabel = (
+  hass: HomeAssistant,
+  stateObj: any | undefined,
+  name: string,
+): string => {
+  if (!name) return "";
+  const localize = createChainedLocalize(hass);
+  if (name === "colors") {
+    return localize("editor.card.climate.section_colors") || name;
+  }
+  const colorLabel = computeColorLabel(hass, stateObj, name, localize);
+  if (colorLabel !== undefined) return colorLabel;
+  if (GENERIC_LABELS.includes(name)) {
+    const label = localize(`editor.card.generic.${name}`);
+    if (label) return label;
+  }
+  if (CLIMATE_LABELS.includes(name)) {
+    const label = localize(`editor.card.climate.${name}`);
+    if (label) return label;
+  }
+  return hass.localize(`ui.panel.lovelace.editor.card.generic.${name}`) || name;
+};
+
+export const computeInteractionSection = (
+  options: { includeSlider?: boolean; includeMenu?: boolean } = {},
+): HaFormSchema => {
+  const { includeSlider = true, includeMenu = true } = options;
+  return {
     name: "section_interaction",
     type: "expandable",
     flatten: true,
@@ -167,14 +236,23 @@ export const computeInteractionSection = (): HaFormSchema =>
         name: "",
         schema: [
           { name: "disable_buttons", selector: { boolean: {} } },
-		  { name: "disable_slider", selector: { boolean: {} } },
+          ...(includeSlider
+            ? [{ name: "disable_slider", selector: { boolean: {} } }]
+            : []),
           { name: "disable_all_buttons", selector: { boolean: {} } },
-          { name: "disable_menu", selector: { boolean: {} } },
+          ...(includeMenu
+            ? [{ name: "disable_menu", selector: { boolean: {} } }]
+            : []),
           { name: "prevent_interaction_on_scroll", selector: { boolean: {} } },
         ],
       },
+      {
+        name: "control_active_preset",
+        selector: { boolean: {} },
+      },
     ],
-  }) as any;
+  } as any;
+};
 
 export const computeFeaturesSection = (): HaFormSchema =>
   ({
@@ -213,11 +291,13 @@ export const computeWarningsSection = (includeDebug: boolean): HaFormSchema =>
             selector: { boolean: {} },
           },
           { name: "disable_degraded_warning", selector: { boolean: {} } },
+          { name: "disable_anomaly_warning", selector: { boolean: {} } },
           ...(includeDebug
             ? [
                 { name: "debug_battery", selector: { boolean: {} } },
                 { name: "debug_connection", selector: { boolean: {} } },
                 { name: "debug_degraded", selector: { boolean: {} } },
+                { name: "debug_anomaly", selector: { boolean: {} } },
               ]
             : []),
         ],

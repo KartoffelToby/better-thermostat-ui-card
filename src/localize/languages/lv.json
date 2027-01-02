@@ -14,7 +14,7 @@
         "disable_menu": "Atspējot izvēlni",
         "disable_battery_warning": "Atspējot baterijas brīdinājumu",
         "disable_buttons": "Atspējot plus/mīnus pogas",
-		"disable_slider": "Atspējot slīdni",
+        "disable_slider": "Atspējot slīdni",
         "show_temperature_control": "Rādīt temperatūras kontroli",
         "collapsible_controls": "Salocāmas vadīklas",
         "show_current_as_primary": "Rādīt pašreizējo temperatūru kā galveno",
@@ -26,7 +26,23 @@
         "section_display": "Displejs",
         "section_interaction": "Mijiedarbība",
         "section_features": "Funkcijas",
-        "section_warnings": "Brīdinājumi"
+        "section_warnings": "Brīdinājumi",
+        "disable_presets": "Atspējot priekšiestatījumu pogu",
+        "disable_all_buttons": "Atspējot visas pogas",
+        "debug_battery": "Debug: Rādīt baterijas brīdinājumu",
+        "debug_connection": "Debug: Rādīt savienojuma zaudēšanas brīdinājumu",
+        "debug_degraded": "Debug: Rādīt pasliktināta režīma brīdinājumu",
+        "section_colors": "Krāsas",
+        "section_colors_helper": "Aizstāj krāsas, kas tiek izmantotas HVAC režīmiem un priekšiestatījumiem. Izvēlies tēmas krāsu vai notīri izvēli, lai atjaunotu noklusējuma krāsu.",
+        "section_sensors": "Ārējie sensori",
+        "window_sensor": "Loga sensors",
+        "humidity_sensor": "Mitruma sensors",
+        "not_bt_info": "Izvēlētā entītija nav Better Thermostat entītija. Kartīte ar to joprojām darbojas, taču, lai rādītu atvērta loga un mitruma stāvokli, sadaļā 'Ārējie sensori' jāizvēlas atbilstošie sensori.",
+        "control_active_preset": "Pielāgot aktīvā priekšiestatījuma temperatūru",
+        "disable_anomaly_warning": "Izslēgt darbības traucējumu brīdinājumus",
+        "debug_anomaly": "Atkļūdošana: Rādīt traucējumu brīdinājumu",
+        "color_idle": "Dīkstāve",
+        "color_anomaly": "Darbības traucējums"
       }
     }
   },
@@ -38,6 +54,19 @@
     "heating": "Apkure",
     "cooling_off": "Dzesēšana izslēgta",
     "heating_off": "Apkure izslēgta",
-    "window_closed": "Logs aizvērts"
+    "window_closed": "Logs aizvērts",
+    "door_open": "Durvis atvērtas",
+    "degraded_mode": "Pasliktināts režīms",
+    "connection_lost": "Savienojums zaudēts: {name}",
+    "low_battery": "Zems baterijas līmenis: {name}",
+    "airing_finished": "Vēdināšana pabeigta",
+    "valve_maintenance": "Vārsta apkope",
+    "devices_released": "Ierīces atbrīvotas",
+    "anomaly_no_heat_delivery": "Nav siltuma padeves",
+    "anomaly_no_heat_delivery_trv": "Nav siltuma padeves: {name}",
+    "anomaly_valve_stuck_open": "Vārsts iestrēdzis vaļā",
+    "anomaly_valve_stuck_open_trv": "Vārsts iestrēdzis vaļā: {name}",
+    "anomaly_unexpected_rapid_loss": "Iespējams atvērts logs",
+    "anomaly_sustained_parasitic_loss": "Ilgstošs siltuma zudums"
   }
 }
