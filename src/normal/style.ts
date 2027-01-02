@@ -9,7 +9,15 @@ export const ShadowStyles = css`
     box-sizing: border-box;
     overflow: visible;
     --default-deep-orange: 244, 99, 108 !important;
+    --bt-in-oklab: ;
   }
+
+  @supports (background: linear-gradient(in oklab, white, black)) {
+    :host {
+      --bt-in-oklab: in oklab;
+    }
+  }
+
   ha-card {
     position: relative;
     height: 100%;
@@ -19,9 +27,28 @@ export const ShadowStyles = css`
     flex-direction: column;
     justify-content: space-between;
     overflow: hidden;
+    isolation: isolate;
+  }
+
+  ha-card::before {
+    display: block;
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      85% 75% at 50% 48% var(--bt-in-oklab),
+      var(--action-color, transparent) 0%,
+      color-mix(in oklab, var(--action-color, transparent) 42%, transparent) 45%,
+      transparent 100%
+    );
+    opacity: 0.18;
+    pointer-events: none;
+    z-index: 0;
   }
 
   .title {
+    position: relative;
+    z-index: 1;
     width: 100%;
     font-size: var(--ha-font-size-l);
     line-height: var(--ha-line-height-expanded);
@@ -41,6 +68,7 @@ export const ShadowStyles = css`
 
   .more-info {
     position: absolute;
+    z-index: 2;
     cursor: pointer;
     top: 0;
     right: 0;
@@ -85,28 +113,12 @@ export const ShadowStyles = css`
     display: none;
   }
 
-  ha-control-circular-slider::after {
-    display: block;
-    content: "";
-    position: absolute;
-    top: -10%;
-    left: -10%;
-    right: -10%;
-    bottom: -10%;
-    background: radial-gradient(
-      50% 50% at 50% 50%,
-      var(--action-color, transparent) 0%,
-      transparent 100%
-    );
-    opacity: 0.16;
-    pointer-events: none;
-  }
-
   .container {
     display: flex;
     align-items: center;
     justify-content: center;
     position: relative;
+    z-index: 1;
     max-width: 100%;
     box-sizing: border-box;
     flex: 1;
@@ -123,7 +135,7 @@ export const ShadowStyles = css`
     container-type: inline-size;
     container-name: container;
     box-sizing: border-box;
-    contain: layout style paint;
+    contain: layout style;
   }
 
   .info {
@@ -134,21 +146,13 @@ export const ShadowStyles = css`
     align-items: center;
     justify-content: center;
     pointer-events: none;
-    font-size: clamp(11px, 4.8cqi, 15px);
-    line-height: 1.25;
+    font-size: var(--ha-font-size-l);
+    line-height: var(--ha-line-height-normal);
     letter-spacing: 0.1px;
-    gap: clamp(2px, 1.5cqi, 5px);
-    padding: 0 20%;
+    gap: var(--ha-space-2, 8px);
+    padding: 0 16%;
     box-sizing: border-box;
-    --mdc-icon-size: clamp(12px, 4.8cqi, 16px);
-  }
-
-  .bt-wrapper.has-buttons .info {
-    padding-bottom: clamp(16px, 8cqi, 26px);
-  }
-
-  .bt-wrapper:not(.has-buttons) .info {
-    padding-top: 3%;
+    --mdc-icon-size: 16px;
   }
 
   .info * {
@@ -159,19 +163,15 @@ export const ShadowStyles = css`
     pointer-events: auto;
   }
 
-  .bt-wrapper ha-big-number {
-    font-size: 48px;
-  }
-
   .bt-alerts-row {
     display: flex;
     flex-direction: row;
     align-items: center;
     justify-content: center;
-    gap: 10px;
+    gap: 12px;
     width: 100%;
-    --bt-alert-size: 28px;
-    --bt-alert-icon-size: 26px;
+    --bt-alert-size: 30px;
+    --bt-alert-icon-size: 28px;
   }
 
   .bt-alerts-row .bt-alert-chip {
@@ -211,8 +211,8 @@ export const ShadowStyles = css`
     align-items: center;
     justify-content: center;
     gap: 5px;
-    line-height: 1.2;
-    min-height: 0;
+    line-height: var(--ha-line-height-normal);
+    min-height: 1.35em;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -279,30 +279,21 @@ export const ShadowStyles = css`
     gap: 18px;
   }
 
+  .actions > :not(.preset-select) {
+    position: relative;
+    z-index: 1;
+  }
+
   .dual {
     display: flex;
     flex-direction: row;
     align-items: center;
     justify-content: center;
-    gap: 16px;
+    gap: 18px;
   }
 
   .dual ha-big-number {
-    font-size: 32px;
-  }
-
-  @supports (font-size: 1cqi) {
-    .bt-wrapper ha-big-number {
-      font-size: clamp(20px, 15.5cqi, 48px);
-    }
-
-    .dual {
-      gap: clamp(6px, 4.8cqi, 18px);
-    }
-
-    .dual ha-big-number {
-      font-size: clamp(15px, 11.8cqi, 36px);
-    }
+    font-size: 36px;
   }
 
   .target-button {
@@ -332,23 +323,23 @@ export const ShadowStyles = css`
 
   .label.fault-label {
     color: var(--bt-color-anomaly);
-    font-size: clamp(10.5px, 4.6cqi, 14.5px);
+    font-size: var(--ha-font-size-l);
     font-weight: var(--ha-font-weight-medium, 500);
   }
 
   .label.window-label {
     color: var(--bt-color-window-open);
-    --mdc-icon-size: clamp(20px, 15cqi, 48px);
+    --mdc-icon-size: clamp(24px, 16cqi, 52px);
   }
 
   .label.summer-label {
     color: var(--bt-color-summer);
-    --mdc-icon-size: clamp(20px, 15cqi, 48px);
+    --mdc-icon-size: clamp(24px, 16cqi, 52px);
   }
 
   .label.status-icon-label {
     color: var(--status-color, var(--action-color, inherit));
-    --mdc-icon-size: clamp(20px, 15cqi, 48px);
+    --mdc-icon-size: clamp(24px, 16cqi, 52px);
   }
 
   .bt-wrapper.has-alerts .label.window-label,
@@ -359,16 +350,16 @@ export const ShadowStyles = css`
 
   .label.status-pill-label {
     color: var(--status-color, var(--action-color, inherit));
-    font-size: clamp(10.5px, 4.6cqi, 14.5px);
+    font-size: var(--ha-font-size-l);
     flex-direction: column;
     gap: 3px;
-    --mdc-icon-size: clamp(16px, 8.5cqi, 26px);
+    --mdc-icon-size: clamp(18px, 9cqi, 28px);
   }
 
   .bt-wrapper.has-alerts .label.status-pill-label {
     flex-direction: row;
     gap: 5px;
-    --mdc-icon-size: clamp(12px, 4.8cqi, 16px);
+    --mdc-icon-size: 16px;
   }
 
   .label.secondary:not(.humidity) {
@@ -392,24 +383,189 @@ export const ShadowStyles = css`
     padding: 16px;
   }
 
+  .bt-wrapper.has-alerts .info {
+    gap: 4px;
+  }
+
+  .bt-wrapper.has-alerts .label-container {
+    max-width: 84%;
+  }
+
+  .bt-wrapper.has-alerts .label.status-pill-label,
+  .bt-wrapper.has-alerts .label.fault-label {
+    font-size: clamp(11px, 4.5cqi, 15px);
+  }
+
+  .bt-wrapper.lg .info {
+    font-size: 20px;
+    gap: 9px;
+    --mdc-icon-size: 20px;
+  }
+
+  .bt-wrapper.lg ha-big-number {
+    font-size: 60px;
+  }
+
+  .bt-wrapper.lg .label.window-label,
+  .bt-wrapper.lg .label.summer-label,
+  .bt-wrapper.lg .label.status-icon-label {
+    --mdc-icon-size: clamp(24px, 17cqi, 56px);
+  }
+
+  .bt-wrapper.lg .label.status-pill-label {
+    font-size: 16px;
+    --mdc-icon-size: clamp(20px, 8.5cqi, 28px);
+  }
+
+  .bt-wrapper.lg .label.fault-label {
+    font-size: 20px;
+  }
+
+  @supports (font-size: 1cqi) {
+    .bt-wrapper.lg .info {
+      font-size: clamp(16px, 6.8cqi, 21px);
+      gap: clamp(6px, 2.8cqi, 10px);
+      --mdc-icon-size: clamp(16px, 6.6cqi, 20px);
+    }
+
+    .bt-wrapper.lg ha-big-number {
+      font-size: clamp(48px, 19.5cqi, 62px);
+    }
+
+    .bt-wrapper.lg .label.fault-label {
+      font-size: clamp(16px, 6.8cqi, 21px);
+    }
+
+    .bt-wrapper.lg .label.status-pill-label {
+      font-size: clamp(13px, 5cqi, 17px);
+    }
+  }
+
+  .bt-wrapper.lg.has-alerts .info {
+    font-size: clamp(14px, 5.6cqi, 18px);
+    gap: 5px;
+    --mdc-icon-size: clamp(14px, 5.6cqi, 18px);
+  }
+
+  .bt-wrapper.lg.has-alerts ha-big-number {
+    font-size: clamp(42px, 16.5cqi, 54px);
+  }
+
+  .bt-wrapper.lg.has-alerts .label-container {
+    max-width: 82%;
+  }
+
+  .bt-wrapper.lg.has-alerts .label.window-label,
+  .bt-wrapper.lg.has-alerts .label.summer-label,
+  .bt-wrapper.lg.has-alerts .label.status-icon-label {
+    --mdc-icon-size: clamp(16px, 9.5cqi, 30px);
+  }
+
+  .bt-wrapper.lg.has-alerts .label.fault-label,
+  .bt-wrapper.lg.has-alerts .label.status-pill-label {
+    font-size: clamp(13px, 5.2cqi, 17px);
+  }
+
+  .bt-wrapper.lg.has-alerts.has-buttons .info {
+    padding-bottom: 22px;
+  }
+
+  .bt-wrapper.lg.has-alerts.has-buttons ha-big-number {
+    font-size: clamp(40px, 15.5cqi, 50px);
+  }
+
+  @container container (max-width: 285px) {
+    .bt-wrapper.lg.has-buttons .info {
+      font-size: 16px;
+      gap: 5px;
+      padding-bottom: 20px;
+      --mdc-icon-size: 16px;
+    }
+
+    .bt-wrapper.lg.has-buttons ha-big-number {
+      font-size: 48px;
+    }
+
+    .bt-wrapper.lg.has-alerts.has-buttons .info {
+      font-size: 14px;
+      gap: 3px;
+      padding-bottom: 24px;
+      --mdc-icon-size: 14px;
+    }
+
+    .bt-wrapper.lg.has-alerts.has-buttons ha-big-number {
+      font-size: 40px;
+    }
+
+    .bt-wrapper.lg.has-alerts.has-buttons .label.fault-label,
+    .bt-wrapper.lg.has-alerts.has-buttons .label.status-pill-label {
+      font-size: 14px;
+    }
+  }
+
+  .container.md ha-big-number {
+    font-size: 44px;
+  }
   .container.md .state {
     font-size: var(--ha-font-size-3xl);
+  }
+  .container.md .info {
+    margin-top: 10px;
+    gap: 6px;
+    padding-bottom: 0;
+  }
+  .container.md .buttons {
+    display: none;
+  }
+  .container.md ha-control-circular-slider {
+    margin-bottom: -16px;
   }
   .container.md .bt-alerts-row {
     --bt-alert-size: 22px;
     --bt-alert-icon-size: 20px;
     gap: 8px;
   }
-  .container.md .buttons {
+  .container.md .label-container {
+    max-width: 86%;
+  }
+  .container.md .label.status-pill-label {
+    --mdc-icon-size: 28px;
+  }
+  .container.md .label.status-pill-label span {
     display: none;
   }
-  .container.md.has-buttons .info {
-    padding-top: 3%;
-    padding-bottom: 0;
+  .container.md.has-alerts ha-big-number {
+    font-size: 36px;
+  }
+  .container.md.has-alerts .info {
+    margin-top: 6px;
+    font-size: var(--ha-font-size-m, 14px);
+    gap: 3px;
+    --mdc-icon-size: 14px;
+  }
+  .container.md.has-alerts .label.fault-label,
+  .container.md.has-alerts .label.status-pill-label {
+    font-size: var(--ha-font-size-m, 14px);
   }
 
+  .container.sm ha-big-number {
+    font-size: var(--ha-font-size-4xl);
+  }
   .container.sm .state {
     font-size: var(--ha-font-size-2xl);
+  }
+  .container.sm .info {
+    margin-top: 10px;
+    font-size: var(--ha-font-size-m);
+    gap: 2px;
+    padding-bottom: 0;
+    --mdc-icon-size: 14px;
+  }
+  .container.sm .buttons {
+    display: none;
+  }
+  .container.sm ha-control-circular-slider {
+    margin-bottom: -16px;
   }
   .container.sm .bt-alerts-row {
     --bt-alert-size: 18px;
@@ -422,43 +578,70 @@ export const ShadowStyles = css`
   .container.sm .label.status-pill-label span {
     display: none;
   }
-  .container.sm .buttons {
-    display: none;
+  .container.sm.has-alerts ha-big-number {
+    font-size: 26px;
   }
-  .container.sm.has-buttons .info {
-    padding-top: 3%;
-    padding-bottom: 0;
+  .container.sm.has-alerts .info {
+    margin-top: 4px;
+    font-size: 11.5px;
+    gap: 1px;
+    --mdc-icon-size: 12px;
+  }
+  .container.sm.has-alerts .label.fault-label {
+    font-size: 11.5px;
   }
 
+  .container.xs ha-big-number {
+    font-size: var(--ha-font-size-4xl);
+  }
   .container.xs .state {
     font-size: var(--ha-font-size-l);
+  }
+  .container.xs .info {
+    margin-top: 10px;
+    padding-bottom: 0;
+  }
+  .container.xs .buttons {
+    display: none;
+  }
+  .container.xs ha-control-circular-slider {
+    margin-bottom: -16px;
   }
   .container.xs .bt-alerts-row {
     --bt-alert-size: 16px;
     --bt-alert-icon-size: 14px;
     gap: 4px;
   }
-  .container.xs .buttons {
-    display: none;
-  }
-  .container.xs.has-buttons .info {
-    padding-top: 3%;
-    padding-bottom: 0;
-  }
   .container.xs .info .label {
     display: none;
   }
+  .container.xs.has-alerts ha-big-number {
+    font-size: 24px;
+  }
+  .container.xs.has-alerts .info {
+    margin-top: 2px;
+    gap: 2px;
+  }
+
+  @supports (font-size: 1cqi) {
+    .bt-wrapper .dual {
+      gap: clamp(6px, 4.8cqi, 20px);
+    }
+
+    .bt-wrapper.container .dual ha-big-number,
+    .bt-wrapper.container.has-alerts .dual ha-big-number,
+    .bt-wrapper.container.has-buttons .dual ha-big-number,
+    .bt-wrapper.container.has-alerts.has-buttons .dual ha-big-number {
+      font-size: clamp(16px, 12.6cqi, 40px);
+    }
+
+    .container.xs .dual ha-big-number,
+    .container.xs.has-alerts .dual ha-big-number {
+      font-size: 15px;
+    }
+  }
 
   @supports not (font-size: 1cqi) {
-    .container.md ha-big-number {
-      font-size: 40px;
-    }
-    .container.sm ha-big-number {
-      font-size: 30px;
-    }
-    .container.xs ha-big-number {
-      font-size: 22px;
-    }
     .container.md .dual ha-big-number {
       font-size: 28px;
     }

@@ -581,7 +581,10 @@ export class BetterThermostatUINormalCard
     return html`
       <ha-card
         class=${classMap({ "has-fault": opStatus.hasCriticalFault })}
-        style=${styleMap(this._colorOverrides)}
+        style=${styleMap({
+          ...this._colorOverrides,
+          "--action-color": actionColor,
+        })}
       >
         <p class="title">${name}</p>
         <div class="container">
@@ -600,7 +603,6 @@ export class BetterThermostatUINormalCard
               "--low-color": lowColor,
               "--high-color": highColor,
               "--state-color": stateColor,
-              "--action-color": actionColor,
               maxWidth: controlMaxWidth,
             })}
           >

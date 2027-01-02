@@ -175,7 +175,7 @@ export const btAnimationsStyle = css`
   ha-control-circular-slider,
   cts-hui-card-features,
   :host > *::before,
-  ha-control-circular-slider::after {
+  ha-card::before {
     transition:
       color 220ms var(--bt-ease-smooth),
       background-color 220ms var(--bt-ease-smooth),
