@@ -1,5 +1,6 @@
 import { mdiMinus, mdiPlus } from "@mdi/js";
 import {
+  clampPresetToBound,
   getPresetTemperature,
   presetTemperatureFormatOptions,
   setPresetTemperature,
@@ -15,6 +16,7 @@ import {
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
+import type { StyleInfo } from "lit/directives/style-map.js";
 import {
   computeRTL,
   formatNumber,
@@ -43,6 +45,9 @@ export const isTemperatureControlVisible = (entity: BtClimateEntity) =>
 const PRESET_CHANGE_DELAY_MS = 2000;
 const PRESET_CONFIRMATION_TIMEOUT_MS = 10000;
 
+type PresetSlot = "value" | "low" | "high";
+type PresetEdit = { value: number; sent: boolean };
+
 @customElement("better-thermostat-mini-temperature-control")
 export class ClimateTemperatureControl extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
@@ -52,16 +57,44 @@ export class ClimateTemperatureControl extends LitElement {
   @property({ attribute: false }) public presetTemperatureEntity?:
     string | null;
 
+  @property({ attribute: false }) public presetLowTemperatureEntity?: string;
+
+  @property({ attribute: false }) public presetHighTemperatureEntity?: string;
+
   @property({ attribute: false }) public disablePresetControl = false;
 
-  @state() private _presetEdit?: { value: number; sent: boolean };
+  @state() private _presetEdits: Partial<Record<PresetSlot, PresetEdit>> = {};
 
-  private _presetChangeTimer?: number;
+  private _presetChangeTimers: Partial<Record<PresetSlot, number>> = {};
+
+  private get _isPresetControlled(): boolean {
+    return (
+      this.presetTemperatureEntity !== undefined ||
+      this.presetLowTemperatureEntity !== undefined ||
+      this.presetHighTemperatureEntity !== undefined
+    );
+  }
+
+  private _getPresetEntityId(slot: PresetSlot): string | undefined {
+    if (slot === "low") return this.presetLowTemperatureEntity;
+    if (slot === "high") return this.presetHighTemperatureEntity;
+    return this.presetTemperatureEntity ?? undefined;
+  }
+
+  private _getPreset(slot: PresetSlot) {
+    const entityId = this._getPresetEntityId(slot);
+    return entityId ? getPresetTemperature(this.hass, entityId) : undefined;
+  }
 
   private get _presetTemperature() {
-    return this.presetTemperatureEntity
-      ? getPresetTemperature(this.hass, this.presetTemperatureEntity)
-      : undefined;
+    return this._getPreset("value");
+  }
+
+  private get _presetRange() {
+    const low = this._getPreset("low");
+    const high = this._getPreset("high");
+    if (!low || !high) return undefined;
+    return { low, high };
   }
 
   @property() public fill: boolean = false;
@@ -74,24 +107,51 @@ export class ClimateTemperatureControl extends LitElement {
   }
 
   protected willUpdate(changed: PropertyValues): void {
-    const edit = this._presetEdit;
-    if (!edit) return;
+    const slots = Object.keys(this._presetEdits) as PresetSlot[];
+    if (slots.length === 0) return;
 
-    const preset = this._presetTemperature;
-    if (
-      changed.has("presetTemperatureEntity") ||
-      !preset ||
-      this.disablePresetControl ||
-      !isAvailable(this.entity) ||
-      (edit.sent && preset.value === edit.value)
-    ) {
-      this._clearPresetEdit();
+    const range = this._presetRange;
+    for (const slot of slots) {
+      const edit = this._presetEdits[slot];
+      if (!edit) continue;
+      const prop =
+        slot === "low"
+          ? "presetLowTemperatureEntity"
+          : slot === "high"
+            ? "presetHighTemperatureEntity"
+            : "presetTemperatureEntity";
+      const preset = this._getPreset(slot);
+      if (
+        changed.has(prop) ||
+        !preset ||
+        ((slot === "low" || slot === "high") && !range) ||
+        this.disablePresetControl ||
+        !isAvailable(this.entity) ||
+        (edit.sent && preset.value === edit.value)
+      ) {
+        this._clearPresetEdit(slot);
+      }
     }
   }
 
-  private _clearPresetEdit(): void {
-    window.clearTimeout(this._presetChangeTimer);
-    this._presetEdit = undefined;
+  private _clearPresetEdit(slot?: PresetSlot): void {
+    if (slot) {
+      window.clearTimeout(this._presetChangeTimers[slot]);
+      delete this._presetChangeTimers[slot];
+      if (slot in this._presetEdits) {
+        const next = { ...this._presetEdits };
+        delete next[slot];
+        this._presetEdits = next;
+      }
+      return;
+    }
+    for (const key of Object.keys(this._presetChangeTimers) as PresetSlot[]) {
+      window.clearTimeout(this._presetChangeTimers[key]);
+    }
+    this._presetChangeTimers = {};
+    if (Object.keys(this._presetEdits).length > 0) {
+      this._presetEdits = {};
+    }
   }
 
   disconnectedCallback(): void {
@@ -101,47 +161,59 @@ export class ClimateTemperatureControl extends LitElement {
 
   private _stepPreset(event: MouseEvent): void {
     event.stopPropagation();
-    const entityId = this.presetTemperatureEntity;
-    const preset = this._presetTemperature;
+    const btn = event.currentTarget as HTMLButtonElement;
+    const slot = (btn.dataset.slot as PresetSlot) || "value";
+    const entityId = this._getPresetEntityId(slot);
+    const preset = this._getPreset(slot);
+    const range =
+      slot === "low" || slot === "high" ? this._presetRange : undefined;
     if (
       !entityId ||
       !preset ||
+      ((slot === "low" || slot === "high") && !range) ||
       this.disablePresetControl ||
       !isAvailable(this.entity)
     )
       return;
 
-    const direction =
-      (event.currentTarget as HTMLButtonElement).value === "+" ? 1 : -1;
-    const edit = {
-      value: stepPresetTemperature(
-        preset,
-        this._presetEdit?.value ?? preset.value,
-        direction,
-      ),
-      sent: false,
-    };
-    this._presetEdit = edit;
-    window.clearTimeout(this._presetChangeTimer);
-    this._presetChangeTimer = window.setTimeout(
-      () => void this._sendPresetEdit(entityId, edit),
+    const direction = btn.value === "+" ? 1 : -1;
+    const current = this._presetEdits[slot]?.value ?? preset.value;
+    let next = stepPresetTemperature(preset, current, direction);
+    if (slot === "low" && direction > 0 && range) {
+      const highVal = this._presetEdits.high?.value ?? range.high.value;
+      if (current <= highVal && next > highVal) {
+        next = clampPresetToBound(preset, next, highVal, "upper");
+      }
+    } else if (slot === "high" && direction < 0 && range) {
+      const lowVal = this._presetEdits.low?.value ?? range.low.value;
+      if (current >= lowVal && next < lowVal) {
+        next = clampPresetToBound(preset, next, lowVal, "lower");
+      }
+    }
+    const edit: PresetEdit = { value: next, sent: false };
+    this._presetEdits = { ...this._presetEdits, [slot]: edit };
+    window.clearTimeout(this._presetChangeTimers[slot]);
+    this._presetChangeTimers[slot] = window.setTimeout(
+      () => void this._sendPresetEdit(slot, entityId, edit),
       PRESET_CHANGE_DELAY_MS,
     );
   }
 
   private async _sendPresetEdit(
+    slot: PresetSlot,
     entityId: string,
-    edit: NonNullable<ClimateTemperatureControl["_presetEdit"]>,
+    edit: PresetEdit,
   ): Promise<void> {
-    if (this._presetEdit !== edit) return;
+    if (this._presetEdits[slot] !== edit) return;
     if (
       !this.isConnected ||
-      this.presetTemperatureEntity !== entityId ||
+      this._getPresetEntityId(slot) !== entityId ||
       this.disablePresetControl ||
       !isAvailable(this.entity) ||
-      !this._presetTemperature
+      !this._getPreset(slot) ||
+      ((slot === "low" || slot === "high") && !this._presetRange)
     ) {
-      this._clearPresetEdit();
+      this._clearPresetEdit(slot);
       return;
     }
 
@@ -149,9 +221,9 @@ export class ClimateTemperatureControl extends LitElement {
     // while the service is in flight must build on this value.
     edit.sent = true;
     const finish = () => {
-      if (this._presetEdit === edit) this._clearPresetEdit();
+      if (this._presetEdits[slot] === edit) this._clearPresetEdit(slot);
     };
-    this._presetChangeTimer = window.setTimeout(
+    this._presetChangeTimers[slot] = window.setTimeout(
       finish,
       PRESET_CONFIRMATION_TIMEOUT_MS,
     );
@@ -164,9 +236,11 @@ export class ClimateTemperatureControl extends LitElement {
   }
 
   private _renderPreset(
+    slot: PresetSlot,
     preset: NonNullable<ReturnType<typeof getPresetTemperature>>,
+    style?: StyleInfo,
   ) {
-    const value = this._presetEdit?.value ?? preset.value;
+    const value = this._presetEdits[slot]?.value ?? preset.value;
     const formatted = formatNumber(
       value,
       this.hass.locale,
@@ -175,10 +249,16 @@ export class ClimateTemperatureControl extends LitElement {
     const disabled = this.disablePresetControl || !isAvailable(this.entity);
 
     return html`
-      <div class="preset-input" ?data-fill=${this.fill} title=${preset.name}>
+      <div
+        class="preset-input"
+        style=${style ? styleMap(style) : nothing}
+        ?data-fill=${this.fill}
+        title=${preset.name}
+      >
         <button
           type="button"
           value="-"
+          data-slot=${slot}
           aria-label="−"
           .disabled=${disabled}
           @click=${this._stepPreset}
@@ -189,6 +269,7 @@ export class ClimateTemperatureControl extends LitElement {
         <button
           type="button"
           value="+"
+          data-slot=${slot}
           aria-label="+"
           .disabled=${disabled}
           @click=${this._stepPreset}
@@ -200,7 +281,7 @@ export class ClimateTemperatureControl extends LitElement {
   }
 
   onValueChange(e: CustomEvent<{ value: number }>): void {
-    if (!this.isConnected || this.presetTemperatureEntity !== undefined) return;
+    if (!this.isConnected || this._isPresetControlled) return;
     const value = e.detail.value;
     this.hass!.callService("climate", "set_temperature", {
       entity_id: this.entity.entity_id,
@@ -209,8 +290,7 @@ export class ClimateTemperatureControl extends LitElement {
   }
 
   onLowValueChange(e: CustomEvent<{ value: number }>): void {
-    if (!this.isConnected) return;
-    if (this.presetTemperatureEntity !== undefined) return;
+    if (!this.isConnected || this._isPresetControlled) return;
     const value = e.detail.value;
     this.hass!.callService("climate", "set_temperature", {
       entity_id: this.entity.entity_id,
@@ -220,8 +300,7 @@ export class ClimateTemperatureControl extends LitElement {
   }
 
   onHighValueChange(e: CustomEvent<{ value: number }>): void {
-    if (!this.isConnected) return;
-    if (this.presetTemperatureEntity !== undefined) return;
+    if (!this.isConnected || this._isPresetControlled) return;
     const value = e.detail.value;
     this.hass!.callService("climate", "set_temperature", {
       entity_id: this.entity.entity_id,
@@ -235,15 +314,16 @@ export class ClimateTemperatureControl extends LitElement {
 
     const available = isAvailable(this.entity);
 
-    const preset = this._presetTemperature;
+    const presetRange = this._presetRange;
+    const preset = presetRange ? undefined : this._presetTemperature;
     const min = this.entity.attributes.min_temp ?? 0;
     const max = this.entity.attributes.max_temp ?? 100;
     const supportsValue =
-      this.presetTemperatureEntity === undefined &&
+      !this._isPresetControlled &&
       supportsFeature(this.entity, ClimateEntityFeature.TARGET_TEMPERATURE) &&
       this.entity.attributes.temperature != null;
     const supportsRange =
-      this.presetTemperatureEntity === undefined &&
+      !this._isPresetControlled &&
       supportsFeature(
         this.entity,
         ClimateEntityFeature.TARGET_TEMPERATURE_RANGE,
@@ -269,7 +349,17 @@ export class ClimateTemperatureControl extends LitElement {
 
     return html`
       <mushroom-button-group .fill=${this.fill} ?rtl=${rtl}>
-        ${preset ? this._renderPreset(preset) : nothing}
+        ${
+          presetRange
+            ? html`${this._renderPreset(
+                "low",
+                presetRange.low,
+                modeStyle("heat"),
+              )}${this._renderPreset("high", presetRange.high, modeStyle("cool"))}`
+            : preset
+              ? this._renderPreset("value", preset)
+              : nothing
+        }
         ${
           supportsValue
             ? html`
@@ -324,13 +414,16 @@ export class ClimateTemperatureControl extends LitElement {
       align-items: center;
       justify-content: space-between;
       box-sizing: border-box;
+      width: 0;
+      flex-grow: 0;
+      flex-shrink: 1;
       flex-basis: calc(var(--control-height) * var(--control-button-ratio) * 3);
       min-width: 0;
       height: var(--control-height);
       padding: 6px;
       border-radius: var(--control-border-radius);
-      background: rgba(var(--rgb-primary-text-color), 0.05);
-      color: var(--primary-text-color);
+      background: var(--bg-color, rgba(var(--rgb-primary-text-color), 0.05));
+      color: var(--text-color, var(--primary-text-color));
     }
     .preset-input[data-fill] {
       flex-grow: 1;

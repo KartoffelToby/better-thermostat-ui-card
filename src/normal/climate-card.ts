@@ -1,4 +1,5 @@
 import {
+  clampPresetToBound,
   getActivePresetTarget,
   getPresetTemperature,
   presetTemperatureFormatOptions,
@@ -130,6 +131,7 @@ export class BetterThermostatUINormalCard
   private _isDragging = false;
   private _targetKey = "";
   private _targetVersion = 0;
+  private _pendingPresetTargets = new Set<"low" | "high">();
   private _lastInteraction = 0;
   private _holdoffResyncTimer?: number;
   @state() private _selectTarget: "value" | "low" | "high" = "low";
@@ -198,11 +200,14 @@ export class BetterThermostatUINormalCard
   protected shouldUpdate(changed: PropertyValues): boolean {
     if (changed.size === 1 && changed.has("hass")) {
       const oldHass = changed.get("hass") as HomeAssistant | undefined;
+      const preset = this._activePresetTarget;
       return shouldUpdateForHass(oldHass, this.hass, [
         this._config?.entity,
         this._config?.window_sensor,
         this._config?.humidity_sensor,
-        this._activePresetTarget?.entityId,
+        preset?.entityId,
+        preset?.lowEntityId,
+        preset?.highEntityId,
       ]);
     }
     return true;
@@ -250,6 +255,7 @@ export class BetterThermostatUINormalCard
   private _resetTargetInteraction() {
     this._targetVersion++;
     this._isDragging = false;
+    this._pendingPresetTargets.clear();
     this._lastInteraction = 0;
     window.clearTimeout(this._holdoffResyncTimer);
   }
@@ -291,9 +297,11 @@ export class BetterThermostatUINormalCard
         : undefined;
       const preset = this._activePresetTarget;
       const targetMode = preset
-        ? this._presetTemperature != null
-          ? "preset"
-          : "readonly"
+        ? this._presetRange
+          ? "preset_range"
+          : this._presetTemperature != null
+            ? "preset"
+            : "readonly"
         : !stateObj
           ? "readonly"
           : supportsFeature(
@@ -313,6 +321,8 @@ export class BetterThermostatUINormalCard
         this._config?.entity,
         preset?.mode,
         preset?.entityId,
+        preset?.lowEntityId,
+        preset?.highEntityId,
         targetMode,
       ]);
       if (key !== this._targetKey) {
@@ -333,10 +343,8 @@ export class BetterThermostatUINormalCard
             Date.now() - this._lastInteraction > INTERACTION_HOLDOFF_MS
           ) {
             const nextValue = this._getTargetValue();
-            const nextLow =
-              this._stateObj.attributes.target_temp_low ?? undefined;
-            const nextHigh =
-              this._stateObj.attributes.target_temp_high ?? undefined;
+            const nextLow = this._getTargetLow();
+            const nextHigh = this._getTargetHigh();
             if (
               this._targetTemperature.value !== nextValue ||
               this._targetTemperature.low !== nextLow ||
@@ -359,14 +367,38 @@ export class BetterThermostatUINormalCard
     return entityId ? getPresetTemperature(this.hass, entityId) : undefined;
   }
 
+  private get _presetRange() {
+    const preset = this._activePresetTarget;
+    if (!preset?.lowEntityId || !preset?.highEntityId) return undefined;
+    const low = getPresetTemperature(this.hass, preset.lowEntityId);
+    const high = getPresetTemperature(this.hass, preset.highEntityId);
+    if (!low || !high) return undefined;
+    return { low, high };
+  }
+
   private _getTargetValue() {
     return this._activePresetTarget
       ? this._presetTemperature?.value
       : (this._stateObj?.attributes.temperature ?? undefined);
   }
 
+  private _getTargetLow() {
+    return this._activePresetTarget
+      ? this._presetRange?.low.value
+      : (this._stateObj?.attributes.target_temp_low ?? undefined);
+  }
+
+  private _getTargetHigh() {
+    return this._activePresetTarget
+      ? this._presetRange?.high.value
+      : (this._stateObj?.attributes.target_temp_high ?? undefined);
+  }
+
   private get _step() {
     if (!this._stateObj) return 1;
+    if (this._presetRange) {
+      return Math.min(this._presetRange.low.step, this._presetRange.high.step);
+    }
     return (
       this._presetTemperature?.step ||
       this._stateObj.attributes.target_temp_step ||
@@ -374,14 +406,30 @@ export class BetterThermostatUINormalCard
     );
   }
   private get _min() {
+    if (this._presetRange) {
+      return Math.min(this._presetRange.low.min, this._presetRange.high.min);
+    }
     return (
       this._presetTemperature?.min ?? this._stateObj?.attributes.min_temp ?? 0
     );
   }
   private get _max() {
+    if (this._presetRange) {
+      return Math.max(this._presetRange.low.max, this._presetRange.high.max);
+    }
     return (
       this._presetTemperature?.max ?? this._stateObj?.attributes.max_temp ?? 100
     );
+  }
+
+  private _snapFor(target: "value" | "low" | "high", value: number): number {
+    if (target === "low" && this._presetRange) {
+      return snapPresetTemperature(this._presetRange.low, value);
+    }
+    if (target === "high" && this._presetRange) {
+      return snapPresetTemperature(this._presetRange.high, value);
+    }
+    return this._snap(value);
   }
 
   private _snap(value: number): number {
@@ -403,13 +451,45 @@ export class BetterThermostatUINormalCard
     return Math.min(Math.max(snapped, min), max);
   }
 
-  private _callService(type: string) {
+  private _callService(type: "value" | "low" | "high", flushPending = false) {
     if (!this._stateObj) return;
     const preset = this._activePresetTarget;
     if (preset) {
-      const value = this._targetTemperature.value;
-      if (type === "value" && preset.entityId && value != null) {
-        setPresetTemperature(this.hass, preset.entityId, value);
+      if (type === "value") {
+        const value = this._targetTemperature.value;
+        if (preset.entityId && value != null) {
+          setPresetTemperature(this.hass, preset.entityId, value);
+        }
+        return;
+      }
+      const targets = new Set<"low" | "high">([type]);
+      if (flushPending) {
+        for (const pending of this._pendingPresetTargets) {
+          targets.add(pending);
+        }
+        this._pendingPresetTargets.clear();
+      }
+      if (
+        targets.has("low") &&
+        preset.lowEntityId &&
+        this._targetTemperature.low != null
+      ) {
+        setPresetTemperature(
+          this.hass,
+          preset.lowEntityId,
+          this._targetTemperature.low,
+        );
+      }
+      if (
+        targets.has("high") &&
+        preset.highEntityId &&
+        this._targetTemperature.high != null
+      ) {
+        setPresetTemperature(
+          this.hass,
+          preset.highEntityId,
+          this._targetTemperature.high,
+        );
       }
       return;
     }
@@ -430,7 +510,7 @@ export class BetterThermostatUINormalCard
   private _debouncedCallService = simpleDebounce(
     (target: "value" | "low" | "high", version: number) => {
       if (this.isConnected && this._targetVersion === version) {
-        this._callService(target);
+        this._callService(target, true);
       }
     },
     1000,
@@ -452,8 +532,8 @@ export class BetterThermostatUINormalCard
       if (!attributes) return;
       this._targetTemperature = {
         value: this._getTargetValue(),
-        low: attributes.target_temp_low ?? undefined,
-        high: attributes.target_temp_high ?? undefined,
+        low: this._getTargetLow(),
+        high: this._getTargetHigh(),
       };
     }, remaining + 50);
   }
@@ -473,17 +553,54 @@ export class BetterThermostatUINormalCard
     const step = btn.step;
     const defaultValue = target === "high" ? this._max : this._min;
     let temp = this._targetTemperature[target] ?? defaultValue;
-    const preset = target === "value" ? this._presetTemperature : undefined;
-    if (preset) {
-      temp = stepPresetTemperature(preset, temp, step >= 0 ? 1 : -1);
+    const presetRange = this._presetRange;
+    if (presetRange && (target === "low" || target === "high")) {
+      const dir = step >= 0 ? 1 : -1;
+      const range = target === "low" ? presetRange.low : presetRange.high;
+      let next = stepPresetTemperature(range, temp, dir);
+      if (
+        target === "low" &&
+        dir > 0 &&
+        this._targetTemperature.high != null &&
+        temp <= this._targetTemperature.high &&
+        next > this._targetTemperature.high
+      ) {
+        next = clampPresetToBound(
+          range,
+          next,
+          this._targetTemperature.high,
+          "upper",
+        );
+      } else if (
+        target === "high" &&
+        dir < 0 &&
+        this._targetTemperature.low != null &&
+        temp >= this._targetTemperature.low &&
+        next < this._targetTemperature.low
+      ) {
+        next = clampPresetToBound(
+          range,
+          next,
+          this._targetTemperature.low,
+          "lower",
+        );
+      }
+      temp = next;
+      this._pendingPresetTargets.add(target);
+    } else if (target === "value" && this._presetTemperature) {
+      temp = stepPresetTemperature(
+        this._presetTemperature,
+        temp,
+        step >= 0 ? 1 : -1,
+      );
     } else {
       temp += step;
       temp = this._snap(temp);
+      if (target === "high" && this._targetTemperature.low != null)
+        temp = Math.max(temp, this._snap(this._targetTemperature.low));
+      if (target === "low" && this._targetTemperature.high != null)
+        temp = Math.min(temp, this._snap(this._targetTemperature.high));
     }
-    if (target === "high" && this._targetTemperature.low != null)
-      temp = Math.max(temp, this._snap(this._targetTemperature.low));
-    if (target === "low" && this._targetTemperature.high != null)
-      temp = Math.min(temp, this._snap(this._targetTemperature.high));
     this._targetTemperature = { ...this._targetTemperature, [target]: temp };
     this._debouncedCallService(target, this._targetVersion);
     this._scheduleHoldoffResync();
@@ -518,7 +635,21 @@ export class BetterThermostatUINormalCard
     if (isNaN(value)) return;
     this._isDragging = false;
     this._lastInteraction = Date.now();
-    const snapped = this._snap(value);
+    let snapped = this._snapFor("low", value);
+    if (this._presetRange) {
+      if (
+        this._targetTemperature.high != null &&
+        snapped > this._targetTemperature.high
+      ) {
+        snapped = clampPresetToBound(
+          this._presetRange.low,
+          snapped,
+          this._targetTemperature.high,
+          "upper",
+        );
+      }
+      this._pendingPresetTargets.delete("low");
+    }
     this._targetTemperature = { ...this._targetTemperature, low: snapped };
     this._callService("low");
     this._scheduleHoldoffResync();
@@ -536,7 +667,21 @@ export class BetterThermostatUINormalCard
     if (isNaN(value)) return;
     this._isDragging = false;
     this._lastInteraction = Date.now();
-    const snapped = this._snap(value);
+    let snapped = this._snapFor("high", value);
+    if (this._presetRange) {
+      if (
+        this._targetTemperature.low != null &&
+        snapped < this._targetTemperature.low
+      ) {
+        snapped = clampPresetToBound(
+          this._presetRange.high,
+          snapped,
+          this._targetTemperature.low,
+          "lower",
+        );
+      }
+      this._pendingPresetTargets.delete("high");
+    }
     this._targetTemperature = { ...this._targetTemperature, high: snapped };
     this._callService("high");
     this._scheduleHoldoffResync();
@@ -552,7 +697,9 @@ export class BetterThermostatUINormalCard
   private get _supportsTargetValue() {
     if (this._activePresetTarget) {
       return (
-        this._presetTemperature != null && this._targetTemperature.value != null
+        this._presetRange == null &&
+        this._presetTemperature != null &&
+        this._targetTemperature.value != null
       );
     }
     return (
@@ -565,8 +712,14 @@ export class BetterThermostatUINormalCard
     );
   }
   private get _supportsTargetRange() {
+    if (this._activePresetTarget) {
+      return (
+        this._presetRange != null &&
+        this._targetTemperature.low != null &&
+        this._targetTemperature.high != null
+      );
+    }
     return (
-      !this._activePresetTarget &&
       this._stateObj != null &&
       supportsFeature(
         this._stateObj,
@@ -715,11 +868,17 @@ export class BetterThermostatUINormalCard
     }
 
     if (this._supportsTargetRange) {
+      const presetRange = this._presetRange;
       return html`
         <ha-control-circular-slider
           .preventInteractionOnScroll=${this.preventInteractionOnScroll}
           .inactive=${!active}
           dual
+          title=${
+            presetRange
+              ? `${presetRange.low.name} / ${presetRange.high.name}`
+              : ""
+          }
           .low=${this._targetTemperature.low}
           .high=${this._targetTemperature.high}
           .min=${this._min}
@@ -770,9 +929,19 @@ export class BetterThermostatUINormalCard
     `;
   }
 
-  private _renderTarget(temperature: number, big = false, hideUnit = false) {
+  private _renderTarget(
+    temperature: number,
+    big = false,
+    hideUnit = false,
+    target: "value" | "low" | "high" = "value",
+  ) {
     const digits = this._step.toString().split(".")?.[1]?.length ?? 0;
-    const preset = this._presetTemperature;
+    const preset =
+      target === "low"
+        ? this._presetRange?.low
+        : target === "high"
+          ? this._presetRange?.high
+          : this._presetTemperature;
     const formatOptions = preset
       ? presetTemperatureFormatOptions(temperature, preset.step)
       : { maximumFractionDigits: digits, minimumFractionDigits: digits };
@@ -935,7 +1104,12 @@ export class BetterThermostatUINormalCard
             selected: this._selectTarget === "low",
           })}"
         >
-          ${this._renderTarget(this._targetTemperature.low!, true)}</button
+          ${this._renderTarget(
+            this._targetTemperature.low!,
+            true,
+            false,
+            "low",
+          )}</button
         ><button
           @click=${this._handleSelect}
           .target=${"high"}
@@ -943,7 +1117,12 @@ export class BetterThermostatUINormalCard
             selected: this._selectTarget === "high",
           })}"
         >
-          ${this._renderTarget(this._targetTemperature.high!, true)}
+          ${this._renderTarget(
+            this._targetTemperature.high!,
+            true,
+            false,
+            "high",
+          )}
         </button>
       </div>`;
     }
@@ -979,7 +1158,12 @@ export class BetterThermostatUINormalCard
             selected: this._selectTarget === "low",
           })}"
         >
-          ${this._renderTarget(this._targetTemperature.low!, false, true)}</button
+          ${this._renderTarget(
+            this._targetTemperature.low!,
+            false,
+            true,
+            "low",
+          )}</button
         ><span>·</span
         ><button
           @click=${this._handleSelect}
@@ -988,7 +1172,12 @@ export class BetterThermostatUINormalCard
             selected: this._selectTarget === "high",
           })}"
         >
-          ${this._renderTarget(this._targetTemperature.high!, false, true)}
+          ${this._renderTarget(
+            this._targetTemperature.high!,
+            false,
+            true,
+            "high",
+          )}
         </button>
       </p>`;
     }

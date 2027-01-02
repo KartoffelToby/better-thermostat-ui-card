@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { HomeAssistant } from "mushroom-cards/src/ha";
 import {
+  clampPresetToBound,
   getActivePresetTarget,
   presetTemperatureFormatOptions,
   snapPresetTemperature,
@@ -64,6 +65,40 @@ describe("active preset temperature target", () => {
       getActivePresetTarget(hassWithPreset("eco", "cool"), climateId, enabled)
         ?.entityId,
     ).toBe("number.eco_cooling");
+  });
+
+  it("resolves both heating and cooling preset numbers in heat_cool mode", () => {
+    expect(
+      getActivePresetTarget(
+        hassWithPreset("eco", "heat_cool"),
+        climateId,
+        enabled,
+      ),
+    ).toEqual({
+      mode: "eco",
+      lowEntityId: ecoId,
+      highEntityId: "number.eco_cooling",
+    });
+    expect(
+      getActivePresetTarget(
+        hassWithPreset("home", "heat_cool"),
+        climateId,
+        enabled,
+      ),
+    ).toEqual({
+      mode: "home",
+      entityId: homeId,
+    });
+    const coolOnly = hassWithPreset("solo", "heat_cool");
+    coolOnly.entities["number.solo_max"] = {
+      device_id: "living_room",
+      platform: "better_thermostat",
+      translation_key: "preset_solo_max",
+    } as HomeAssistant["entities"][string];
+    expect(getActivePresetTarget(coolOnly, climateId, enabled)).toEqual({
+      mode: "solo",
+      entityId: "number.solo_max",
+    });
   });
 
   it("allows direct thermostat control only when there is no active preset or the option is off", () => {
@@ -161,6 +196,19 @@ describe("preset temperature steps", () => {
       val = stepPresetTemperature(tenth, val, -1);
     }
     expect(val).toBe(20);
+  });
+
+  it("clamps dual preset adjustments against aligned and unaligned bounds", () => {
+    const unaligned = { min: 44.6, max: 86, step: 1 };
+    expect(clampPresetToBound(unaligned, 85.6, 85, "upper")).toBe(84.6);
+    expect(clampPresetToBound(unaligned, 85.6, 86, "upper")).toBe(85.6);
+    expect(clampPresetToBound(unaligned, 84.6, 85, "lower")).toBe(85.6);
+    expect(clampPresetToBound(unaligned, 45.6, 44, "upper")).toBe(44.6);
+    expect(clampPresetToBound(unaligned, 84.6, 87, "lower")).toBe(86);
+
+    const aligned = { min: 5, max: 30, step: 0.5 };
+    expect(clampPresetToBound(aligned, 24.5, 24, "upper")).toBe(24);
+    expect(clampPresetToBound(aligned, 19.5, 20, "lower")).toBe(20);
   });
 });
 

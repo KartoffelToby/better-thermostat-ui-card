@@ -205,11 +205,14 @@ export class BetterThermostatUISmallCard
   protected shouldUpdate(changed: PropertyValues): boolean {
     if (changed.size === 1 && changed.has("hass")) {
       const oldHass = changed.get("hass") as HomeAssistant | undefined;
+      const preset = this._activePresetTarget;
       return shouldUpdateForHass(oldHass, this.hass!, [
         this._config?.entity,
         this._config?.window_sensor,
         this._config?.humidity_sensor,
-        this._activePresetTarget?.entityId,
+        preset?.entityId,
+        preset?.lowEntityId,
+        preset?.highEntityId,
       ]);
     }
     return true;
@@ -678,14 +681,24 @@ export class BetterThermostatUISmallCard
       case "temperature_control": {
         const preset = this._activePresetTarget;
         const presetEntity = preset ? (preset.entityId ?? null) : undefined;
+        const presetLowEntity = preset?.lowEntityId;
+        const presetHighEntity = preset?.highEntityId;
         return html`
           ${keyed(
-            JSON.stringify([entity.entity_id, preset?.mode, presetEntity]),
+            JSON.stringify([
+              entity.entity_id,
+              preset?.mode,
+              presetEntity,
+              presetLowEntity,
+              presetHighEntity,
+            ]),
             html`
               <better-thermostat-mini-temperature-control
                 .hass=${this.hass}
                 .entity=${entity}
                 .presetTemperatureEntity=${presetEntity}
+                .presetLowTemperatureEntity=${presetLowEntity}
+                .presetHighTemperatureEntity=${presetHighEntity}
                 .disablePresetControl=${this._config?.disable_slider ?? false}
                 .fill=${appearance.layout !== "horizontal"}
               ></better-thermostat-mini-temperature-control>

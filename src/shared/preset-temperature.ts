@@ -2,20 +2,33 @@ import memoizeOne from "memoize-one";
 import type { HomeAssistant } from "mushroom-cards/src/ha";
 import type { SharedBtCardConfig } from "./config";
 
-const findPresetNumber = memoizeOne(
-  (
-    entities: HomeAssistant["entities"],
-    deviceId: string,
-    key: string,
-    channelKey: string,
-  ) =>
-    Object.entries(entities).find(
-      ([id, entry]) =>
-        id.startsWith("number.") &&
-        entry.device_id === deviceId &&
-        entry.platform === "better_thermostat" &&
-        (entry.translation_key === key || entry.translation_key === channelKey),
-    )?.[0],
+export interface ActivePresetTarget {
+  mode: string;
+  entityId?: string;
+  lowEntityId?: string;
+  highEntityId?: string;
+}
+
+const findPresetNumbers = memoizeOne(
+  (entities: HomeAssistant["entities"], deviceId: string, mode: string) => {
+    const key = `preset_${mode}`;
+    const minKey = `${key}_min`;
+    const maxKey = `${key}_max`;
+    const found: { single?: string; min?: string; max?: string } = {};
+    for (const [id, entry] of Object.entries(entities)) {
+      if (
+        !id.startsWith("number.") ||
+        entry.device_id !== deviceId ||
+        entry.platform !== "better_thermostat"
+      ) {
+        continue;
+      }
+      if (entry.translation_key === key) found.single = id;
+      else if (entry.translation_key === minKey) found.min = id;
+      else if (entry.translation_key === maxKey) found.max = id;
+    }
+    return found;
+  },
 );
 
 export function controlsActivePreset(config: SharedBtCardConfig | undefined) {
@@ -28,7 +41,7 @@ export function getActivePresetTarget(
   hass: HomeAssistant | undefined,
   climateEntityId: string | undefined,
   config: SharedBtCardConfig | undefined,
-) {
+): ActivePresetTarget | undefined {
   // A previously configured preset entity opts the card into automatic mode.
   if (!hass || !climateEntityId || !controlsActivePreset(config))
     return undefined;
@@ -39,13 +52,19 @@ export function getActivePresetTarget(
 
   // Translation keys stay stable when entity IDs are localized or renamed.
   const deviceId = hass.entities?.[climateEntityId]?.device_id;
-  const key = `preset_${mode}`;
-  const channelKey = `${key}_${climate.state === "cool" ? "max" : "min"}`;
-  const entityId = deviceId
-    ? findPresetNumber(hass.entities, deviceId, key, channelKey)
-    : undefined;
+  if (!deviceId) return { mode, entityId: undefined };
 
-  return { mode, entityId };
+  const found = findPresetNumbers(hass.entities, deviceId, mode);
+  if (climate.state === "heat_cool" && found.min && found.max) {
+    return { mode, lowEntityId: found.min, highEntityId: found.max };
+  }
+  const channelEntity =
+    climate.state === "cool"
+      ? found.max
+      : climate.state === "heat_cool"
+        ? (found.min ?? found.max)
+        : found.min;
+  return { mode, entityId: found.single ?? channelEntity };
 }
 
 export function getPresetTemperature(hass: HomeAssistant, entityId: string) {
@@ -123,6 +142,25 @@ export function stepPresetTemperature(
   const prevIndex = Math.ceil((current - min) / step - eps) - 1;
   const prev = min + prevIndex * step;
   return prev <= min ? min : Number(prev.toPrecision(15));
+}
+
+export function clampPresetToBound(
+  range: { min: number; max: number; step: number },
+  value: number,
+  bound: number,
+  side: "upper" | "lower",
+): number {
+  const snapped = snapPresetTemperature(range, value);
+  if (side === "upper") {
+    if (snapped <= bound) return snapped;
+    if (bound <= range.min) return range.min;
+    const atBound = snapPresetTemperature(range, bound);
+    return atBound <= bound ? atBound : stepPresetTemperature(range, bound, -1);
+  }
+  if (snapped >= bound) return snapped;
+  if (bound >= range.max) return range.max;
+  const atBound = snapPresetTemperature(range, bound);
+  return atBound >= bound ? atBound : stepPresetTemperature(range, bound, 1);
 }
 
 export function setPresetTemperature(
